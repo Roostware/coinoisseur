@@ -5,6 +5,14 @@ import type { Construct } from "constructs";
 export interface GithubOidcStackProps extends StackProps {
   /** "owner/name" of the GitHub repository allowed to deploy. */
   githubRepo: string;
+  /**
+   * The prefix of the repository's OIDC `sub` claim. Newer repositories use GitHub's immutable
+   * form with the owner and repository ids, e.g. "repo:Owner@123/name@456", so a deleted and
+   * re-created repo name cannot inherit access. Check yours with:
+   *   gh api repos/<owner>/<name>/actions/oidc/customization/sub
+   * Defaults to the older name-based form "repo:<owner>/<name>".
+   */
+  subjectPrefix?: string;
   /** Only runs on this branch can assume the role. */
   branch: string;
   /** The Coinoisseur stage this role may deploy (its stack is Coinoisseur-<stage>). */
@@ -26,6 +34,7 @@ export class GithubOidcStack extends Stack {
   constructor(scope: Construct, id: string, props: GithubOidcStackProps) {
     super(scope, id, props);
     const { githubRepo, branch, stage } = props;
+    const subjectPrefix = props.subjectPrefix ?? `repo:${githubRepo}`;
 
     const provider = new iam.OidcProviderNative(this, "GithubProvider", {
       url: "https://token.actions.githubusercontent.com",
@@ -40,7 +49,7 @@ export class GithubOidcStack extends Stack {
         StringEquals: {
           "token.actions.githubusercontent.com:aud": "sts.amazonaws.com",
           // Exactly this repository and branch; pull requests and forks cannot match.
-          "token.actions.githubusercontent.com:sub": `repo:${githubRepo}:ref:refs/heads/${branch}`,
+          "token.actions.githubusercontent.com:sub": `${subjectPrefix}:ref:refs/heads/${branch}`,
         },
       }),
     });
