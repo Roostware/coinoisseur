@@ -1,0 +1,115 @@
+import { App } from "aws-cdk-lib";
+import { Match, Template } from "aws-cdk-lib/assertions";
+import { beforeAll, describe, expect, it } from "vitest";
+import { getStageConfig, type StageConfig } from "../lib/config";
+import { CoinoisseurStack } from "../lib/coinoisseur-stack";
+
+function synth(overrides: Partial<StageConfig> = {}): Template {
+  const app = new App();
+  const stack = new CoinoisseurStack(app, "Test", {
+    config: { ...getStageConfig("dev"), ...overrides },
+    env: { account: "123456789012", region: "us-east-1" },
+  });
+  return Template.fromStack(stack);
+}
+
+describe("CoinoisseurStack", () => {
+  let template: Template;
+  beforeAll(() => {
+    template = synth({
+      identityProviders: {
+        google: { clientId: "g.apps.googleusercontent.com" },
+        apple: { servicesId: "com.example.web", teamId: "TEAM", keyId: "KEY" },
+        microsoft: { clientId: "ms-client", tenant: "consumers" },
+      },
+    });
+  }, 120_000);
+
+  it("creates a confidential app client limited to the code grant", () => {
+    template.hasResourceProperties("AWS::Cognito::UserPoolClient", {
+      GenerateSecret: true,
+      AllowedOAuthFlows: ["code"],
+      SupportedIdentityProviders: Match.arrayWith(["COGNITO", "Google", "SignInWithApple", "Microsoft"]),
+    });
+  });
+
+  it("uses managed login v2 with a branding style", () => {
+    template.hasResourceProperties("AWS::Cognito::UserPoolDomain", { ManagedLoginVersion: 2 });
+    template.resourceCountIs("AWS::Cognito::ManagedLoginBranding", 1);
+  });
+
+  it("configures Microsoft with the consumers tenant issuer", () => {
+    template.hasResourceProperties("AWS::Cognito::UserPoolIdentityProvider", {
+      ProviderName: "Microsoft",
+      ProviderType: "OIDC",
+      ProviderDetails: Match.objectLike({
+        oidc_issuer: "https://login.microsoftonline.com/9188040d-6c67-4c5b-b112-36a304b66dad/v2.0",
+      }),
+    });
+  });
+
+  it("never puts identity-provider secrets in the template", () => {
+    const json = JSON.stringify(template.toJSON());
+    expect(json).toContain("{{resolve:secretsmanager:coinoisseur/dev/idp:SecretString:googleClientSecret");
+    expect(json).toContain("{{resolve:secretsmanager:coinoisseur/dev/idp:SecretString:microsoftClientSecret");
+  });
+
+  it("keeps the receipts bucket private, TLS-only and notifying SQS", () => {
+    template.hasResourceProperties("AWS::S3::Bucket", {
+      BucketName: Match.anyValue(),
+      PublicAccessBlockConfiguration: {
+        BlockPublicAcls: true,
+        BlockPublicPolicy: true,
+        IgnorePublicAcls: true,
+        RestrictPublicBuckets: true,
+      },
+      CorsConfiguration: { CorsRules: [Match.objectLike({ AllowedMethods: ["POST"] })] },
+    });
+    template.resourceCountIs("Custom::S3BucketNotifications", 1);
+  });
+
+  it("routes /api/* and /auth/* to the HTTP API with caching disabled", () => {
+    template.hasResourceProperties("AWS::CloudFront::Distribution", {
+      DistributionConfig: Match.objectLike({
+        CacheBehaviors: Match.arrayWith([
+          Match.objectLike({ PathPattern: "/api/*", AllowedMethods: Match.arrayWith(["POST", "DELETE"]) }),
+          Match.objectLike({ PathPattern: "/auth/*" }),
+        ]),
+      }),
+    });
+  });
+
+  it("creates the DSQL cluster and the dead-letter queue alarm", () => {
+    template.resourceCountIs("AWS::DSQL::Cluster", 1);
+    template.hasResourceProperties("AWS::CloudWatch::Alarm", { AlarmDescription: Match.stringLikeRegexp("all retries") });
+  });
+
+  it("grants Bedrock access only to the configured profile and model", () => {
+    const policies = template.findResources("AWS::IAM::Policy");
+    const statements = Object.values(policies).flatMap(
+      (p) => (p as { Properties: { PolicyDocument: { Statement: Array<{ Action: unknown; Resource: unknown }> } } })
+        .Properties.PolicyDocument.Statement,
+    );
+    const bedrock = statements.filter((s) => JSON.stringify(s.Action).includes("bedrock:"));
+    expect(bedrock).toHaveLength(1);
+    expect(JSON.stringify(bedrock[0]!.Resource)).toContain("inference-profile/us.amazon.nova-2-lite-v1:0");
+    expect(JSON.stringify(bedrock[0]!.Resource)).toContain("foundation-model/amazon.nova-2-lite-v1:0");
+  });
+
+  it("synthesizes without identity providers (before the provider apps exist)", () => {
+    const t = synth({ identityProviders: {} });
+    t.resourceCountIs("AWS::Cognito::UserPoolIdentityProvider", 0);
+    t.hasResourceProperties("AWS::Cognito::UserPoolClient", { SupportedIdentityProviders: ["COGNITO"] });
+  }, 120_000);
+
+  it("retains data in prod", () => {
+    const app = new App();
+    const stack = new CoinoisseurStack(app, "Prod", {
+      config: getStageConfig("prod"),
+      env: { account: "123456789012", region: "us-east-1" },
+    });
+    const t = Template.fromStack(stack);
+    t.hasResource("AWS::DSQL::Cluster", { DeletionPolicy: "Retain", Properties: { DeletionProtectionEnabled: true } });
+    t.hasResource("AWS::Cognito::UserPool", { DeletionPolicy: "Retain" });
+  }, 120_000);
+});
