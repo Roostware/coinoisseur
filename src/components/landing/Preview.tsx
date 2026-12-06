@@ -15,15 +15,15 @@ import { Skeleton, Swap } from "./Swap";
  */
 
 const SPLIT = [
-  { name: "Groceries", amount: "$660", before: "$637", share: 38, fill: "bg-mg-gold" },
-  { name: "Dining", amount: "$418", share: 24, fill: "bg-mg-heat-3" },
-  { name: "Transport", amount: "$244", share: 14, fill: "bg-mg-heat-2" },
-  { name: "Other", amount: "$420", share: 24, fill: "bg-mg-heat-1" },
+  { name: "Groceries", amount: "$660", before: "$637", share: 38, fill: "bg-mg-cat-groceries" },
+  { name: "Dining", amount: "$418", share: 24, fill: "bg-mg-cat-dining" },
+  { name: "Transport", amount: "$244", share: 14, fill: "bg-mg-cat-transport" },
+  { name: "Other", amount: "$420", share: 24, fill: "bg-mg-cat-other" },
 ];
 
-const METERS = [
-  { name: "Dining", spent: "$418", limit: "$600", pct: 70 },
-  { name: "Transport", spent: "$244", limit: "$300", pct: 81 },
+const METERS: Array<{ name: string; spent: string; limit: string; pct: number; fill: string }> = [
+  { name: "Dining", spent: "$418", limit: "$600", pct: 70, fill: "bg-mg-cat-dining" },
+  { name: "Transport", spent: "$244", limit: "$300", pct: 81, fill: "bg-mg-cat-transport" },
 ];
 
 const HEAT = heatLevels(15);
@@ -92,10 +92,10 @@ export function Preview() {
               </div>
               <div className="mt-1.5 flex h-1.5 overflow-hidden rounded-mg-xs bg-mg-track">
                 <div
-                  className="mg-grow h-full bg-mg-gold"
+                  className="mg-grow h-full bg-mg-cat-groceries"
                   style={{ width: "90.6%", "--mg-delay": "700ms" } as CSSProperties}
                 />
-                <div className="mg-demo-e h-full bg-mg-heat-3" style={{ width: "3.4%" }} />
+                <div className="mg-demo-e h-full bg-mg-ink" style={{ width: "3.4%" }} />
               </div>
             </li>
             {METERS.map((m, i) => (
@@ -108,7 +108,7 @@ export function Preview() {
                 </div>
                 <div className="mt-1.5 h-1.5 overflow-hidden rounded-mg-xs bg-mg-track">
                   <div
-                    className="mg-grow h-full rounded-mg-xs bg-mg-gold"
+                    className={`mg-grow h-full rounded-mg-xs ${m.fill}`}
                     style={{ width: `${m.pct}%`, "--mg-delay": `${820 + i * 120}ms` } as CSSProperties}
                   />
                 </div>
@@ -184,8 +184,17 @@ export function Preview() {
             ))}
           </ul>
           <div className="mt-3 flex items-center justify-between border-t border-dashed border-mg-border-strong pt-3">
-            <span className="text-[13px] leading-[18px] text-mg-muted">
-              <Swap step="d" before="Filing" after="Filed under Groceries" />
+            <span className="flex items-center gap-2 text-[13px] leading-[18px] text-mg-muted">
+              <Swap
+                step="d"
+                before="Filing"
+                after={
+                  <span className="flex items-center gap-2">
+                    <span className="size-2 rounded-full bg-mg-cat-groceries" />
+                    Filed under Groceries
+                  </span>
+                }
+              />
             </span>
             <Swap
               step="d"

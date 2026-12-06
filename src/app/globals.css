@@ -35,6 +35,20 @@
   --mg-heat-3: rgba(233, 188, 34, 0.76);
   --mg-heat-4: var(--mg-gold);
 
+  /*
+   * Category colors: one hue per default category (same hues as DEFAULT_CATEGORIES in the
+   * backend), tuned for the dark ground at 5:1 or better on surface. Gold stays the brand
+   * and activity color, so it is never a category. Always pair a swatch with the category name.
+   */
+  --mg-cat-groceries: #4cc38a;
+  --mg-cat-dining: #f28c4e;
+  --mg-cat-transport: #5ba4f5;
+  --mg-cat-shopping: #b58cf2;
+  --mg-cat-household: #3cc3d6;
+  --mg-cat-health: #f2716b;
+  --mg-cat-fun: #ee7db3;
+  --mg-cat-other: #94a3b8;
+
   --mg-radius-xs: 3px;
   --mg-radius-sm: 4px;
   --mg-radius-md: 8px;
@@ -75,6 +89,14 @@
   --color-mg-heat-2: var(--mg-heat-2);
   --color-mg-heat-3: var(--mg-heat-3);
   --color-mg-heat-4: var(--mg-heat-4);
+  --color-mg-cat-groceries: var(--mg-cat-groceries);
+  --color-mg-cat-dining: var(--mg-cat-dining);
+  --color-mg-cat-transport: var(--mg-cat-transport);
+  --color-mg-cat-shopping: var(--mg-cat-shopping);
+  --color-mg-cat-household: var(--mg-cat-household);
+  --color-mg-cat-health: var(--mg-cat-health);
+  --color-mg-cat-fun: var(--mg-cat-fun);
+  --color-mg-cat-other: var(--mg-cat-other);
 
   --radius-mg-xs: var(--mg-radius-xs);
   --radius-mg-sm: var(--mg-radius-sm);
@@ -327,6 +349,115 @@ body {
     background-color: rgba(29, 32, 39, 0.9);
     border-bottom-color: var(--mg-border);
     backdrop-filter: blur(10px);
+  }
+}
+
+/*
+ * Quiet motion for the feature and step visuals. Bars grow, chips and heatmap cells fade
+ * in as they scroll into view (scroll-driven, so there is no JavaScript); browsers without
+ * support show the finished state. A few small things loop slowly: a text caret, the scan
+ * frame in step 1 and the check marks in step 2. All of it is off for reduced motion.
+ */
+@supports (animation-timeline: view()) {
+  @media (prefers-reduced-motion: no-preference) {
+    .mg-in-grow {
+      transform-origin: left center;
+      animation: mg-grow linear both;
+      animation-timeline: view();
+      animation-range: entry 10% entry 80%;
+    }
+    .mg-in-pop {
+      animation: mg-pop linear both;
+      animation-timeline: view();
+      animation-range: entry calc(5% + var(--i, 0) * 9%) entry calc(55% + var(--i, 0) * 9%);
+    }
+    .mg-in-cell {
+      animation: mg-cell linear both;
+      animation-timeline: view();
+      animation-range: entry calc(5% + var(--c, 0) * 3%) entry calc(40% + var(--c, 0) * 3%);
+    }
+  }
+}
+.mg-snap-scan {
+  display: none;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .mg-caret {
+    animation: mg-blink 1.1s linear infinite;
+  }
+  .mg-bracket {
+    animation: mg-breathe 3.6s ease-in-out infinite;
+  }
+  .mg-snap-scan {
+    display: block;
+    animation: mg-snap 3.6s ease-in-out infinite;
+  }
+  .mg-check {
+    animation: mg-check 6s ease-out infinite both;
+    animation-delay: calc(var(--i, 0) * 450ms);
+  }
+}
+@keyframes mg-pop {
+  from {
+    opacity: 0;
+    transform: translateY(6px);
+  }
+}
+@keyframes mg-blink {
+  0%,
+  49% {
+    opacity: 1;
+  }
+  50%,
+  100% {
+    opacity: 0;
+  }
+}
+@keyframes mg-breathe {
+  0%,
+  100% {
+    opacity: 0.55;
+    transform: scale(1);
+  }
+  50% {
+    opacity: 1;
+    transform: scale(1.08);
+  }
+}
+@keyframes mg-snap {
+  0%,
+  8% {
+    top: 0;
+    opacity: 0;
+  }
+  14% {
+    opacity: 1;
+  }
+  64% {
+    top: calc(100% - 2px);
+    opacity: 1;
+  }
+  72%,
+  100% {
+    top: calc(100% - 2px);
+    opacity: 0;
+  }
+}
+@keyframes mg-check {
+  0%,
+  4% {
+    opacity: 0;
+    transform: scale(0.4);
+  }
+  12%,
+  82% {
+    opacity: 1;
+    transform: scale(1);
+  }
+  92%,
+  100% {
+    opacity: 0;
+    transform: scale(0.4);
   }
 }
 

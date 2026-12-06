@@ -19,19 +19,19 @@ const geistMono = Geist_Mono({
 export const metadata: Metadata = {
   title: "Coinoisseur: snap receipts, follow your budget",
   description:
-    "Photograph a receipt and Coinoisseur reads it, files it under a category and shows how you're tracking against your monthly budgets.",
+    "Take a photo of a receipt and Coinoisseur reads it, sorts it into a category and tracks it against your monthly budgets.",
   openGraph: {
     type: "website",
     siteName: "Coinoisseur",
-    title: "Coinoisseur: your receipts, already budgeted",
+    title: "Coinoisseur: stop typing in receipts",
     description:
-      "Snap a receipt and Coinoisseur reads it, files it under a category and shows where you stand against your monthly budgets.",
+      "Take a photo of a receipt and Coinoisseur reads it, sorts it into a category and tracks it against your monthly budgets.",
   },
   twitter: {
     card: "summary",
-    title: "Coinoisseur: your receipts, already budgeted",
+    title: "Coinoisseur: stop typing in receipts",
     description:
-      "Snap a receipt and Coinoisseur reads it, files it under a category and shows where you stand against your monthly budgets.",
+      "Take a photo of a receipt and Coinoisseur reads it, sorts it into a category and tracks it against your monthly budgets.",
   },
 };
 

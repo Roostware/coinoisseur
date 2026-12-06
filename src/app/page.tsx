@@ -8,7 +8,11 @@ import { CheckIcon, LockIcon, Logo } from "@/components/landing/Icons";
 import { Preview } from "@/components/landing/Preview";
 import { Trust } from "@/components/landing/Trust";
 
-const PROOF = ["Reads the merchant, date, items and total", "Sorts every receipt into a category", "Lets you fix anything it misses"];
+const PROOF = [
+  "Gets the store, date, line items and total",
+  "Files it under groceries, dining or a category of your own",
+  "Misread something? Fix it in a couple of taps",
+];
 
 export default function Home() {
   return (
@@ -33,14 +37,14 @@ export default function Home() {
               <AuthError />
             </Suspense>
             <h1 className="mg-rise text-[40px] font-semibold leading-[48px] tracking-[-0.02em] sm:text-[56px] sm:leading-[64px]">
-              Your receipts, already budgeted
+              Stop typing in receipts
             </h1>
             <p
               className="mg-rise mt-5 max-w-[480px] text-base leading-7 text-mg-ink-2"
               style={{ "--mg-delay": "100ms" } as CSSProperties}
             >
-              Stop typing in receipts. Snap a photo and Coinoisseur reads it, files it under a category and shows where
-              you stand against your monthly budgets.
+              Take a photo and Coinoisseur reads the receipt, sorts it into a category, and keeps a running tally against
+              the budgets you set.
             </p>
             <ul
               className="mg-rise mt-6 space-y-2.5"
@@ -67,7 +71,7 @@ export default function Home() {
               </Suspense>
               <p className="mt-4 flex items-center gap-2 text-[13px] leading-[18px] text-mg-muted">
                 <LockIcon size={14} />
-                Secure sign-in. Your receipts stay private.
+                Quick sign-in, and your receipts stay private.
               </p>
             </div>
           </div>
@@ -91,10 +95,10 @@ export default function Home() {
           <div className="flex flex-col gap-8 rounded-mg-md border border-mg-border bg-mg-surface p-8 shadow-mg-card md:flex-row md:items-center md:justify-between md:p-10">
             <div>
               <h2 id="start-title" className="text-[28px] font-semibold leading-9 tracking-[-0.01em]">
-                Start with your next receipt
+                Try it on your next receipt
               </h2>
               <p className="mt-3 max-w-[440px] text-sm leading-5 text-mg-ink-2">
-                Create an account, upload a receipt and watch your first budget take shape.
+                Make an account, snap one receipt, and see what your budget looks like.
               </p>
             </div>
             <Suspense fallback={<div className="h-11 w-52" aria-hidden="true" />}>

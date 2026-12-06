@@ -5,18 +5,18 @@ import { CloudIcon, KeyIcon, ShieldIcon } from "./Icons";
 const POINTS: Array<{ icon: ReactNode; title: string; body: string }> = [
   {
     icon: <ShieldIcon size={18} />,
-    title: "Only you can see your data",
-    body: "Every request is scoped to your account, and receipt photos are stored privately.",
+    title: "Only you can see them",
+    body: "Everything you upload is tied to your account, and the photos are stored privately.",
   },
   {
     icon: <KeyIcon size={18} />,
-    title: "Sessions scripts can't read",
-    body: "Sign-in uses protected cookies that page scripts can't touch, and signing out ends the session at once.",
+    title: "Sign-in that stays put",
+    body: "Your session lives in a protected cookie that page scripts can't read, and signing out ends it right away.",
   },
   {
     icon: <CloudIcon size={18} />,
-    title: "Encrypted and serverless",
-    body: "Everything travels over HTTPS and runs on managed AWS services, with no servers of ours to leave open.",
+    title: "Encrypted on the way",
+    body: "Everything is sent over HTTPS and runs on managed AWS services.",
   },
 ];
 
@@ -25,10 +25,10 @@ export function Trust() {
     <section className="mx-auto w-full max-w-[1120px] px-6 py-12 sm:px-8" aria-labelledby="trust-title">
       <div className="rounded-mg-md border border-mg-border bg-mg-surface p-8 shadow-mg-card md:p-10">
         <h2 id="trust-title" className="text-2xl font-semibold leading-8 tracking-[-0.01em]">
-          Your receipts stay yours
+          Your receipts are your business
         </h2>
         <p className="mt-2 max-w-[520px] text-sm leading-5 text-mg-muted">
-          Receipts show where you shop and what you buy, so we treat them that way.
+          They show where you shop and what you buy, so we keep them locked down.
         </p>
         <ul className="mt-8 grid gap-8 md:grid-cols-3">
           {POINTS.map((p) => (
