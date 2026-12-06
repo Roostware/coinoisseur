@@ -83,6 +83,34 @@ role mapped to the two Lambda roles; the app returns errors until it has run onc
 Sign-in with email + password works right after the first deploy. To add Google, Apple and
 Microsoft, follow [docs/identity-providers.md](docs/identity-providers.md).
 
+### CI/CD (GitHub Actions)
+
+* **Pull requests** run `.github/workflows/ci.yml`: lint, typecheck, tests, the static build and a
+  CDK synth of the dev and prod stacks. It needs no AWS access.
+* **A push to `main`** runs `.github/workflows/deploy-dev.yml`: the same checks, then it deploys
+  the **dev** stack, applies migrations, and smoke-tests the site. There is no automatic prod deploy.
+  Deploys never overlap, and a newer push waits for the running one.
+* **No AWS keys are stored in GitHub.** The workflow signs in through GitHub's OIDC to a role that
+  only runs on `Roostware/coinoisseur` pushes to `main`. That role can do little itself: it
+  assumes the CDK bootstrap roles, reads the dev stack's outputs, and connects to the dev database
+  as admin for migrations.
+
+One-time setup (from a machine with admin AWS credentials):
+
+```bash
+npm ci
+npm run cdk -- deploy -c component=github-oidc     # creates the OIDC provider and deploy role
+```
+
+Copy the `DeployRoleArn` output into the repository variable `AWS_DEPLOY_ROLE_ARN`
+(GitHub → Settings → Secrets and variables → Actions → **Variables**). It is not a secret.
+
+Recommended repository settings: protect `main` (require a pull request and the `Lint, typecheck,
+test, build, synth` check), because anyone who can push to `main` can deploy to dev.
+
+Deploying by hand (`npm run deploy`) still works for emergencies, but prefer merging to `main`
+so what is in AWS always matches what is in git.
+
 ### Before going to production
 
 * Cognito sends verification emails from its shared default sender, limited to a small daily
