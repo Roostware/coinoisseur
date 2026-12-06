@@ -224,9 +224,6 @@ body {
     .mg-snap-scan,
     .mg-bracket,
     .mg-check,
-    .mg-belt-item,
-    .mg-belt-receipt,
-    .mg-belt-coin,
     .mg-coin-bob,
     .mg-coin-spin,
     .mg-sparkle
@@ -443,8 +440,7 @@ body {
 
 /*
  * Coin graphics. The 3D coin (Coin.tsx) is a stack of 1px discs between two engraved faces,
- * turning on its Y axis with a sheen that slides across both faces. The belt (CoinBelt.tsx)
- * carries receipts through a gate where they become coins.
+ * turning on its Y axis with a sheen that slides across both faces.
  */
 .mg-coin {
   width: var(--coin, 128px);
@@ -504,48 +500,6 @@ body {
   height: 12px;
 }
 
-/* The belt: items sit still, spread out, when motion is off. */
-.mg-belt-item {
-  position: absolute;
-  top: 50%;
-  left: calc(15% + var(--n, 0) * 11%);
-  width: 44px;
-  height: 44px;
-  margin-top: -22px;
-  pointer-events: none;
-}
-.mg-belt-item > span {
-  position: absolute;
-  top: 0;
-  left: 0;
-  display: grid;
-  width: 44px;
-  height: 44px;
-  place-items: center;
-}
-.mg-belt-coin {
-  opacity: 0;
-}
-.mg-belt-item[data-late] {
-  left: calc(58% + (var(--n, 3) - 3) * 10%);
-}
-.mg-belt-item[data-late] .mg-belt-coin {
-  opacity: 1;
-}
-.mg-belt-item[data-late] .mg-belt-receipt {
-  opacity: 0;
-}
-.mg-belt-gate {
-  position: absolute;
-  top: 12px;
-  bottom: 12px;
-  left: calc(50% + 21px);
-  width: 2px;
-  border-radius: 2px;
-  background: linear-gradient(180deg, transparent, var(--mg-gold) 30%, var(--mg-gold) 70%, transparent);
-  box-shadow: 0 0 18px 3px rgba(233, 188, 34, 0.22);
-}
-
 @media (prefers-reduced-motion: no-preference) {
   .mg-coin-bob {
     animation: mg-bob 6s ease-in-out infinite;
@@ -559,26 +513,6 @@ body {
   .mg-sparkle {
     animation: mg-twinkle 4.8s ease-in-out infinite both;
     animation-delay: var(--d, 0s);
-  }
-  .mg-belt-item,
-  .mg-belt-item[data-late] {
-    left: 0;
-    width: 100%;
-    animation: mg-belt 18s linear infinite;
-    animation-delay: calc(var(--n, 0) * -3s);
-  }
-  .mg-belt-receipt,
-  .mg-belt-coin {
-    animation-duration: 18s;
-    animation-timing-function: linear;
-    animation-iteration-count: infinite;
-    animation-delay: calc(var(--n, 0) * -3s);
-  }
-  .mg-belt-receipt {
-    animation-name: mg-belt-receipt;
-  }
-  .mg-belt-coin {
-    animation-name: mg-belt-coin;
   }
 }
 @keyframes mg-turn {
@@ -598,22 +532,6 @@ body {
   45% { opacity: 1; transform: scale(1) rotate(45deg); }
   70% { opacity: 0; transform: scale(0.4) rotate(90deg); }
 }
-/* The item (full belt width, its content at the left edge) drifts from just off the left to off the right. */
-@keyframes mg-belt {
-  from { transform: translateX(-10%); }
-  to { transform: translateX(100%); }
-}
-/* At ~54% of the trip the item is under the gate: the receipt gives way to a freshly minted coin. */
-@keyframes mg-belt-receipt {
-  0%, 50% { opacity: 1; }
-  58%, 100% { opacity: 0; }
-}
-@keyframes mg-belt-coin {
-  0%, 50% { opacity: 0; transform: scale(0.6); }
-  62% { opacity: 1; transform: scale(1.12); }
-  68%, 100% { opacity: 1; transform: scale(1); }
-}
-
 /* FAQ: a native disclosure; the chevron turns when open (see Faq.tsx). */
 .mg-faq summary {
   list-style: none;
@@ -626,4 +544,66 @@ body {
 .mg-defer {
   content-visibility: auto;
   contain-intrinsic-size: auto var(--h, 600px);
+}
+
+/*
+ * Hero stage (HeroStage.tsx, heroScan.ts). The dashboard is the real page content, so it is
+ * visible by default. Only where scripting and motion are available is it held back until the
+ * scan animation hands over (`data-hero` "done") or the engine gives up ("static"). The media
+ * query makes that decision before any script runs, so there is no flash of the finished card.
+ */
+@media (scripting: enabled) and (prefers-reduced-motion: no-preference) {
+  .mg-stage:not([data-hero="done"]):not([data-hero="static"]) .mg-stage-body {
+    opacity: 0;
+  }
+}
+.mg-stage[data-hero="done"] .mg-stage-body {
+  transition: opacity 600ms ease;
+}
+/* The animation owns the timeline: the page's own CSS demo loop stands down. */
+.mg-stage:is([data-hero="play"], [data-hero="done"]) :is(.mg-swap-before, .mg-swap-after, .mg-demo-e, .mg-scan) {
+  animation: none;
+}
+/* ...and what it leaves behind is the finished state: real text showing, no skeletons, no scan bar. */
+.mg-stage:is([data-hero="play"], [data-hero="done"]) .mg-swap-before {
+  opacity: 0;
+}
+.mg-stage:is([data-hero="play"], [data-hero="done"]) .mg-scan {
+  display: none;
+}
+.mg-stage-layer {
+  position: absolute;
+  inset: -16px; /* PAD in heroScan.ts */
+  pointer-events: none;
+}
+.mg-stage-layer canvas {
+  position: absolute;
+}
+.mg-gl {
+  inset: 0;
+  width: 100%;
+  height: 100%;
+}
+.mg-paper {
+  box-shadow: 0 10px 28px rgba(0, 0, 0, 0.45);
+}
+.mg-stage:not([data-hero="play"]):not([data-hero="done"]) .mg-stage-layer {
+  visibility: hidden;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .mg-stage[data-hero="play"] .mg-paper {
+    animation: mg-paper-in 500ms cubic-bezier(0.2, 0.7, 0.2, 1) both;
+  }
+}
+@keyframes mg-paper-in {
+  from { opacity: 0; transform: translateY(10px); }
+}
+.mg-replay {
+  visibility: hidden;
+  opacity: 0;
+}
+.mg-stage[data-hero="done"] .mg-replay {
+  visibility: visible;
+  opacity: 1;
+  transition: opacity 300ms ease 700ms;
 }

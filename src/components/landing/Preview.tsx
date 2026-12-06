@@ -44,15 +44,16 @@ export function Preview() {
       <div className="rounded-mg-md border border-mg-border bg-mg-surface p-6 shadow-mg-card" aria-hidden="true">
         <div className="flex items-start justify-between gap-4">
           <div>
-            <p className="text-[13px] leading-[18px] text-mg-muted">Spent this month</p>
+            <p className="text-[13px] leading-[18px] text-mg-muted" data-px="text">Spent this month</p>
             <Swap
               step="e"
+              px
               className="mt-1 text-[56px] font-semibold leading-[64px] tracking-[-0.02em] text-mg-ink"
               before="$1,719"
               after="$1,742"
             />
           </div>
-          <p className="mt-1 rounded-mg-sm border border-mg-border-strong px-2.5 py-1 text-xs leading-[18px] text-mg-ink-2">
+          <p className="mt-1 rounded-mg-sm border border-mg-border-strong px-2.5 py-1 text-xs leading-[18px] text-mg-ink-2" data-px="text">
             <Swap step="e" before="72%" after="73%" /> of $2,400
           </p>
         </div>
@@ -62,6 +63,7 @@ export function Preview() {
           {SPLIT.map((s, i) => (
             <div
               key={s.name}
+              data-px="fill"
               className={`mg-grow rounded-mg-sm ${s.fill}`}
               style={{ flexGrow: s.share, flexBasis: 0, "--mg-delay": `${500 + i * 120}ms` } as CSSProperties}
             />
@@ -69,7 +71,7 @@ export function Preview() {
         </div>
         <ul className="mt-3 flex flex-wrap gap-x-4 gap-y-1.5">
           {SPLIT.map((s) => (
-            <li key={s.name} className="flex items-center gap-2 text-[13px] leading-[18px] text-mg-ink-2">
+            <li key={s.name} className="flex items-center gap-2 text-[13px] leading-[18px] text-mg-ink-2" data-px="text">
               <span className={`size-2 shrink-0 rounded-full ${s.fill}`} />
               <span className="truncate">{s.name}</span>
               <span className="text-mg-muted">
@@ -80,18 +82,19 @@ export function Preview() {
         </ul>
 
         <div className="mt-6 border-t border-mg-border pt-5">
-          <p className="text-xs font-medium uppercase leading-4 tracking-[0.06em] text-mg-label">Budgets</p>
+          <p className="text-xs font-medium uppercase leading-4 tracking-[0.06em] text-mg-label" data-px="text">Budgets</p>
           <ul className="mt-3 space-y-3.5">
             {/* Groceries picks up the new receipt: the last 3.5% of the bar is added at step e. */}
             <li>
               <div className="flex items-baseline justify-between text-[13px] leading-[18px]">
-                <span className="text-mg-ink">Groceries</span>
-                <span className="text-mg-muted">
+                <span className="text-mg-ink" data-px="text">Groceries</span>
+                <span className="text-mg-muted" data-px="text">
                   <Swap step="e" before="$637" after="$660" /> of $700
                 </span>
               </div>
-              <div className="mt-1.5 flex h-1.5 overflow-hidden rounded-mg-xs bg-mg-track">
+              <div className="mt-1.5 flex h-1.5 overflow-hidden rounded-mg-xs bg-mg-track" data-px="fill">
                 <div
+                  data-px="fill"
                   className="mg-grow h-full bg-mg-cat-groceries"
                   style={{ width: "90.6%", "--mg-delay": "700ms" } as CSSProperties}
                 />
@@ -101,13 +104,14 @@ export function Preview() {
             {METERS.map((m, i) => (
               <li key={m.name}>
                 <div className="flex items-baseline justify-between text-[13px] leading-[18px]">
-                  <span className="text-mg-ink">{m.name}</span>
-                  <span className="text-mg-muted">
+                  <span className="text-mg-ink" data-px="text">{m.name}</span>
+                  <span className="text-mg-muted" data-px="text">
                     {m.spent} of {m.limit}
                   </span>
                 </div>
-                <div className="mt-1.5 h-1.5 overflow-hidden rounded-mg-xs bg-mg-track">
+                <div className="mt-1.5 h-1.5 overflow-hidden rounded-mg-xs bg-mg-track" data-px="fill">
                   <div
+                    data-px="fill"
                     className={`mg-grow h-full rounded-mg-xs ${m.fill}`}
                     style={{ width: `${m.pct}%`, "--mg-delay": `${820 + i * 120}ms` } as CSSProperties}
                   />
@@ -118,7 +122,7 @@ export function Preview() {
         </div>
 
         <div className="mt-6 border-t border-mg-border pt-5">
-          <p className="text-xs font-medium uppercase leading-4 tracking-[0.06em] text-mg-label">Spending days</p>
+          <p className="text-xs font-medium uppercase leading-4 tracking-[0.06em] text-mg-label" data-px="text">Spending days</p>
           <div className="mt-3 flex gap-1">
             {HEAT.map((week, w) => (
               <span
@@ -127,7 +131,7 @@ export function Preview() {
                 style={{ "--mg-delay": `${600 + w * 35}ms` } as CSSProperties}
               >
                 {week.map((level, d) => (
-                  <span key={d} className={`size-3 rounded-mg-xs ${HEAT_CLASSES[level]}`} />
+                  <span key={d} data-px="fill" className={`size-3 rounded-mg-xs ${HEAT_CLASSES[level]}`} />
                 ))}
               </span>
             ))}
@@ -146,10 +150,10 @@ export function Preview() {
           <div className="flex items-start justify-between gap-3">
             <div>
               <p className="text-base font-semibold leading-6 text-mg-ink">
-                <Swap step="a" before={<Skeleton width="112px" />} after="Corner Market" />
+                <Swap step="a" px before={<Skeleton width="112px" />} after="Corner Market" />
               </p>
               <p className="text-xs leading-[18px] text-mg-muted">
-                <Swap step="a" before={<Skeleton width="72px" />} after="14 Mar · 3 items" />
+                <Swap step="a" px before={<Skeleton width="72px" />} after="14 Mar · 3 items" />
               </p>
             </div>
             <Swap
@@ -174,9 +178,10 @@ export function Preview() {
           <ul className="mt-3 space-y-1 border-t border-dashed border-mg-border-strong pt-3">
             {RECEIPT_ITEMS.map((it) => (
               <li key={it.name} className="flex justify-between text-[13px] leading-[18px] text-mg-ink-2">
-                <Swap step={it.step} before={<Skeleton width={it.width} />} after={it.name} />
+                <Swap step={it.step} px before={<Skeleton width={it.width} />} after={it.name} />
                 <Swap
                   step={it.step}
+                  px
                   className="tabular-nums text-mg-muted"
                   before={<Skeleton width="36px" />}
                   after={it.amount}
@@ -199,6 +204,7 @@ export function Preview() {
             </span>
             <Swap
               step="d"
+              px
               className="text-base font-semibold leading-6 tabular-nums text-mg-ink"
               before={<Skeleton width="48px" />}
               after="$23.50"

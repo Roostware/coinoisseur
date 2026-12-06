@@ -13,14 +13,17 @@ export function Swap({
   before,
   after,
   className = "",
+  px = false,
 }: {
   step: SwapStep;
   before: ReactNode;
   after: ReactNode;
   className?: string;
+  /** Mark as text the hero animation's pixels land on (see heroScan.ts). */
+  px?: boolean;
 }) {
   return (
-    <span className={`mg-swap mg-swap-${step} ${className}`}>
+    <span className={`mg-swap mg-swap-${step} ${className}`} data-px={px ? "text" : undefined}>
       <span className="mg-swap-before">{before}</span>
       <span className="mg-swap-after">{after}</span>
     </span>
