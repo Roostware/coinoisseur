@@ -61,8 +61,8 @@ export const STAGES: Record<string, StageConfig> = {
     region: "us-east-1",
     cognitoDomainPrefix: "coinoisseur-dev",
     identityProviders: {
-      // Fill these in once the provider apps exist (see docs/identity-providers.md):
-      // google: { clientId: "1234.apps.googleusercontent.com" },
+      google: { clientId: "475931444255-a812ehe3m457lenvq5s0bqkt3d43kl7f.apps.googleusercontent.com" },
+      // Apple and Microsoft are not offered; see docs/identity-providers.md if that changes:
       // apple: { servicesId: "com.example.coinoisseur.web", teamId: "ABCDE12345", keyId: "XYZ987" },
       // microsoft: { clientId: "00000000-0000-0000-0000-000000000000", tenant: "consumers" },
     },
