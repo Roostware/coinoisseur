@@ -18,13 +18,13 @@
 export const PAD = 16; // the canvas layer extends this far past the stage on every side (CSS px)
 
 const T = {
-  scanA: 0.6, // scan line starts moving
-  scanB: 2.2, // and reaches the bottom of the paper
-  flyAt: 2.7, // first pixels head for the dashboard
+  scanA: 1.7, // scan line starts moving, after about 1.2s of just reading the receipt
+  scanB: 3.3, // and reaches the bottom of the paper
+  flyAt: 3.8, // first pixels head for the dashboard
   flySpread: 0.7, // the rest follow over this long, top of the dashboard first
   flyDur: 0.95, // each pixel's trip
-  fadeA: 4.2, // the real dashboard fades in while the pixels fade out
-  end: 4.85, // all done, loop stops
+  fadeA: 5.3, // the real dashboard fades in while the pixels fade out
+  end: 5.95, // all done, loop stops
 } as const;
 
 type RGB = [number, number, number];
