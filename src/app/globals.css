@@ -444,7 +444,7 @@ body {
 /*
  * Coin graphics. The 3D coin (Coin.tsx) is a stack of 1px discs between two engraved faces,
  * turning on its Y axis with a sheen that slides across both faces. The belt (CoinBelt.tsx)
- * carries receipts through a gate where they become coins. The logo gets an occasional glint.
+ * carries receipts through a gate where they become coins.
  */
 .mg-coin {
   width: var(--coin, 128px);
@@ -474,7 +474,7 @@ body {
   display: grid;
   place-items: center;
   overflow: hidden;
-  color: rgba(104, 74, 4, 0.78);
+  color: var(--mg-on-gold);
   backface-visibility: hidden;
   background: linear-gradient(140deg, var(--mg-gold-hover) 0%, var(--mg-gold) 52%, #c99b13 100%);
   box-shadow:
@@ -482,8 +482,8 @@ body {
     inset 0 0 0 6px rgba(255, 238, 160, 0.32);
 }
 .mg-coin-face svg {
-  width: 66%;
-  height: 66%;
+  width: 60%;
+  height: 60%;
 }
 .mg-coin-front {
   transform: translateZ(4px);
@@ -502,11 +502,6 @@ body {
   position: absolute;
   width: 12px;
   height: 12px;
-}
-.mg-glint {
-  position: relative;
-  overflow: hidden;
-  border-radius: 9999px;
 }
 
 /* The belt: items sit still, spread out, when motion is off. */
@@ -565,14 +560,6 @@ body {
     animation: mg-twinkle 4.8s ease-in-out infinite both;
     animation-delay: var(--d, 0s);
   }
-  .mg-glint::after {
-    content: "";
-    position: absolute;
-    inset: 0;
-    background: linear-gradient(115deg, transparent 36%, rgba(242, 202, 66, 0.45) 50%, transparent 64%);
-    transform: translateX(-130%);
-    animation: mg-logo-glint 8s ease-in-out 2.5s 3;
-  }
   .mg-belt-item,
   .mg-belt-item[data-late] {
     left: 0;
@@ -610,10 +597,6 @@ body {
   0%, 100% { opacity: 0; transform: scale(0.3) rotate(0deg); }
   45% { opacity: 1; transform: scale(1) rotate(45deg); }
   70% { opacity: 0; transform: scale(0.4) rotate(90deg); }
-}
-@keyframes mg-logo-glint {
-  0%, 72% { transform: translateX(-130%); }
-  100% { transform: translateX(130%); }
 }
 /* The item (full belt width, its content at the left edge) drifts from just off the left to off the right. */
 @keyframes mg-belt {

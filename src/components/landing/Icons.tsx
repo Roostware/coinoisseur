@@ -1,3 +1,4 @@
+import Image from "next/image";
 import type { ReactNode, SVGProps } from "react";
 
 /** Inline 1.8px-stroke icons with round caps and joins, drawn in currentColor. */
@@ -96,31 +97,11 @@ export const CalendarIcon = (p: P) => (
   </Icon>
 );
 
-/** Brand mark: a gold coin with a small danger-red accent. */
-export function Logo({ size = 28 }: { size?: number }) {
-  return (
-    <span className="inline-flex items-center gap-2.5">
-      <span className="relative inline-flex text-mg-gold">
-        <span className="mg-glint inline-flex">
-          <svg
-            width={size}
-            height={size}
-            viewBox="0 0 28 28"
-            fill="none"
-            stroke="currentColor"
-            strokeWidth={1.8}
-            strokeLinecap="round"
-            strokeLinejoin="round"
-            aria-hidden="true"
-          >
-            <circle cx="14" cy="14" r="11" />
-            <path d="M18.5 10.5A6 6 0 1 0 18.5 17.5" />
-            <path d="M14 7.5v13" />
-          </svg>
-        </span>
-        <span className="absolute -right-0.5 -top-0.5 size-[7px] rounded-full bg-mg-danger ring-2 ring-mg-bg-top" />
-      </span>
-      <span className="text-base font-semibold leading-6 text-mg-gold">Coinoisseur</span>
-    </span>
-  );
+/**
+ * The Coinoisseur lockup, public/coinoisseur.svg (the Roostware "{ R }" mark with Roostware over
+ * Coinoisseur). It is 274x72, so width follows from the height you ask for. Pass alt="" when the
+ * logo sits inside a link that already has an accessible name.
+ */
+export function Logo({ height = 40, alt = "Coinoisseur" }: { height?: number; alt?: string }) {
+  return <Image src="/coinoisseur.svg" alt={alt} width={Math.round((height * 274) / 72)} height={height} unoptimized />;
 }

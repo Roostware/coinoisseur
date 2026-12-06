@@ -195,7 +195,7 @@ export interface EnabledProviders {
 
 export function loginBrandingAssets(enabled: EnabledProviders): cognito.CfnManagedLoginBranding.AssetTypeProperty[] {
   const assets = [
-    // Cognito requires logo assets to be between 1:1 and 4:1 (width:height); this one is 192x52.
+    // Cognito requires logo assets to be between 1:1 and 4:1 (width:height); the lockup is 274x72 (3.8:1).
     ...svgAsset("form-logo.svg", "FORM_LOGO"),
     ...svgAsset("page-background.svg", "PAGE_BACKGROUND"),
     ...svgAsset("favicon.svg", "FAVICON_SVG"),
