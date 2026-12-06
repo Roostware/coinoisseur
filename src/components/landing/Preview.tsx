@@ -1,0 +1,153 @@
+import type { CSSProperties } from "react";
+import { CheckIcon } from "./Icons";
+
+/**
+ * Illustrative product preview built from the design system's own chart marks:
+ * a 12px split bar, 6px meters on a track, and the 12px activity heatmap.
+ * Everything is static sample data, so it renders at build time. The whole figure
+ * is exposed to screen readers as one described image.
+ */
+
+const SPLIT = [
+  { name: "Groceries", amount: "$660", share: 38, fill: "bg-mg-gold" },
+  { name: "Dining", amount: "$418", share: 24, fill: "bg-mg-heat-3" },
+  { name: "Transport", amount: "$244", share: 14, fill: "bg-mg-heat-2" },
+  { name: "Other", amount: "$420", share: 24, fill: "bg-mg-heat-1" },
+];
+
+const METERS = [
+  { name: "Groceries", spent: "$660", limit: "$700", pct: 94 },
+  { name: "Dining", spent: "$418", limit: "$600", pct: 70 },
+  { name: "Transport", spent: "$244", limit: "$300", pct: 81 },
+];
+
+const HEAT_CLASSES = ["bg-mg-heat-0", "bg-mg-heat-1", "bg-mg-heat-2", "bg-mg-heat-3", "bg-mg-heat-4"];
+const WEEKS = 15;
+
+// A deterministic spread of busy and quiet days (same output on every build).
+const HEAT = Array.from({ length: WEEKS * 7 }, (_, i) => {
+  const week = Math.floor(i / 7);
+  const day = i % 7;
+  const wave = Math.sin(week * 0.9 + day * 0.4) + Math.cos(i * 1.7);
+  const level = Math.round(((wave + 2) / 4) * 4 + (day >= 5 ? 0.6 : 0));
+  return Math.max(0, Math.min(4, level));
+});
+
+const RECEIPT_ITEMS = [
+  { name: "Sourdough loaf", amount: "$6.50" },
+  { name: "Free-range eggs", amount: "$7.20" },
+  { name: "Oat milk x2", amount: "$9.80" },
+];
+
+export function Preview() {
+  return (
+    <figure
+      className="relative mx-auto w-full max-w-[560px] lg:mx-0"
+      role="img"
+      aria-label="Sample dashboard: $1,742 spent this month against a $2,400 budget, split across groceries, dining, transport and other, with a Corner Market receipt read and filed under groceries."
+    >
+      <div className="rounded-mg-md border border-mg-border bg-mg-surface p-6 shadow-mg-card" aria-hidden="true">
+        <div className="flex items-start justify-between gap-4">
+          <div>
+            <p className="text-[13px] leading-[18px] text-mg-muted">Spent this month</p>
+            <p className="mt-1 text-[56px] font-semibold leading-[64px] tracking-[-0.02em] text-mg-ink">$1,742</p>
+          </div>
+          <p className="mt-1 rounded-mg-sm border border-mg-border-strong px-2.5 py-1 text-xs leading-[18px] text-mg-ink-2">
+            73% of $2,400
+          </p>
+        </div>
+
+        {/* 12px split bar with a 2px gap between segments */}
+        <div className="mt-5 flex h-3 gap-[2px]">
+          {SPLIT.map((s, i) => (
+            <div
+              key={s.name}
+              className={`mg-grow rounded-mg-sm ${s.fill}`}
+              style={{ flexGrow: s.share, flexBasis: 0, "--mg-delay": `${500 + i * 120}ms` } as CSSProperties}
+            />
+          ))}
+        </div>
+        <ul className="mt-3 flex flex-wrap gap-x-4 gap-y-1.5">
+          {SPLIT.map((s) => (
+            <li key={s.name} className="flex items-center gap-2 text-[13px] leading-[18px] text-mg-ink-2">
+              <span className={`size-2 shrink-0 rounded-full ${s.fill}`} />
+              <span className="truncate">{s.name}</span>
+              <span className="text-mg-muted">{s.amount}</span>
+            </li>
+          ))}
+        </ul>
+
+        <div className="mt-6 border-t border-mg-border pt-5">
+          <p className="text-xs font-medium uppercase leading-4 tracking-[0.06em] text-mg-label">Budgets</p>
+          <ul className="mt-3 space-y-3.5">
+            {METERS.map((m, i) => (
+              <li key={m.name}>
+                <div className="flex items-baseline justify-between text-[13px] leading-[18px]">
+                  <span className="text-mg-ink">{m.name}</span>
+                  <span className="text-mg-muted">
+                    {m.spent} of {m.limit}
+                  </span>
+                </div>
+                <div className="mt-1.5 h-1.5 overflow-hidden rounded-mg-xs bg-mg-track">
+                  <div
+                    className="mg-grow h-full rounded-mg-xs bg-mg-gold"
+                    style={{ width: `${m.pct}%`, "--mg-delay": `${700 + i * 120}ms` } as CSSProperties}
+                  />
+                </div>
+              </li>
+            ))}
+          </ul>
+        </div>
+
+        <div className="mt-6 border-t border-mg-border pt-5">
+          <p className="text-xs font-medium uppercase leading-4 tracking-[0.06em] text-mg-label">Spending days</p>
+          <div
+            className="mt-3 grid grid-flow-col gap-1"
+            style={{ gridTemplateRows: "repeat(7, 12px)", gridAutoColumns: "12px" }}
+          >
+            {HEAT.map((level, i) => (
+              <span
+                key={i}
+                className={`mg-cell rounded-mg-xs ${HEAT_CLASSES[level]}`}
+                style={{ "--mg-delay": `${600 + Math.floor(i / 7) * 35}ms` } as CSSProperties}
+              />
+            ))}
+          </div>
+        </div>
+      </div>
+
+      {/* Receipt that just came in, overlapping the dashboard card */}
+      <div
+        className="mg-rise relative mt-4 w-full rounded-mg-md border border-mg-border-strong bg-mg-raised p-5 shadow-mg-popover sm:absolute sm:-bottom-12 sm:-right-6 sm:mt-0 sm:w-[270px] lg:-right-8"
+        style={{ "--mg-delay": "900ms" } as CSSProperties}
+        aria-hidden="true"
+      >
+        <div className="flex items-start justify-between gap-3">
+          <div>
+            <p className="text-base font-semibold leading-6 text-mg-ink">Corner Market</p>
+            <p className="text-xs leading-[18px] text-mg-muted">14 Mar · 3 items</p>
+          </div>
+          <span className="inline-flex items-center gap-1.5 rounded-mg-sm border border-mg-ring bg-mg-wash px-2 py-1 text-xs leading-4 text-mg-ink">
+            <span className="grid size-3.5 place-items-center rounded-full bg-mg-gold text-mg-on-gold">
+              <CheckIcon size={10} />
+            </span>
+            Ready
+          </span>
+        </div>
+        <ul className="mt-3 space-y-1 border-t border-dashed border-mg-border-strong pt-3">
+          {RECEIPT_ITEMS.map((it) => (
+            <li key={it.name} className="flex justify-between text-[13px] leading-[18px] text-mg-ink-2">
+              <span>{it.name}</span>
+              <span className="tabular-nums text-mg-muted">{it.amount}</span>
+            </li>
+          ))}
+        </ul>
+        <div className="mt-3 flex items-center justify-between border-t border-dashed border-mg-border-strong pt-3">
+          <span className="text-[13px] leading-[18px] text-mg-muted">Filed under Groceries</span>
+          <span className="text-base font-semibold leading-6 tabular-nums text-mg-ink">$23.50</span>
+        </div>
+      </div>
+      <figcaption className="sr-only">Sample data for illustration.</figcaption>
+    </figure>
+  );
+}
