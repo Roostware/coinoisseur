@@ -39,8 +39,8 @@ describe("CoinoisseurStack", () => {
   });
 
   it("only attaches provider icons for providers that exist, and keeps the logo within Cognito's 4:1 limit", () => {
-    // dev has no identity providers: Cognito rejects an icon for a provider that is not on the pool.
-    const bare = synth();
+    // With no identity providers, Cognito rejects an icon for a provider that is not on the pool.
+    const bare = synth({ identityProviders: {} });
     const [branding] = Object.values(bare.findResources("AWS::Cognito::ManagedLoginBranding"));
     const assets = branding.Properties.Assets as Array<{ Category: string; Bytes: string }>;
     expect(assets.filter((a) => a.Category === "IDP_BUTTON_ICON")).toEqual([]);
