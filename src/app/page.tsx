@@ -79,7 +79,7 @@ export default function Home() {
               </Suspense>
               <p className="mt-4 flex items-center gap-2 text-[13px] leading-[18px] text-mg-muted">
                 <LockIcon size={14} />
-                Sign in with Google, Apple, Microsoft or email
+                Sign in with Google or email
               </p>
             </div>
           </div>

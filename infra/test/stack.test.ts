@@ -52,6 +52,19 @@ describe("CoinoisseurStack", () => {
     expect(Number(w) / Number(h)).toBeGreaterThanOrEqual(1);
   }, 60_000);
 
+  it("with only Google configured, attaches just the Google icon and creates the branding after the provider", () => {
+    const googleOnly = synth({ identityProviders: { google: { clientId: "g.apps.googleusercontent.com" } } });
+    const [branding] = Object.values(googleOnly.findResources("AWS::Cognito::ManagedLoginBranding"));
+    const icons = (branding.Properties.Assets as Array<{ Category: string; ResourceId?: string; ColorMode: string }>)
+      .filter((a) => a.Category === "IDP_BUTTON_ICON")
+      .map((a) => `${a.ResourceId}/${a.ColorMode}`)
+      .sort();
+    expect(icons).toEqual(["Google/DARK", "Google/LIGHT"]);
+
+    const [googleId] = Object.keys(googleOnly.findResources("AWS::Cognito::UserPoolIdentityProvider"));
+    expect(branding.DependsOn).toContain(googleId);
+  }, 60_000);
+
   it("brands managed login with the Midnight Gold theme", () => {
     template.hasResourceProperties("AWS::Cognito::ManagedLoginBranding", {
       UseCognitoProvidedValues: false,

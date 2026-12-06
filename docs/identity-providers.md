@@ -83,6 +83,13 @@ organizations' accounts needs one provider per tenant.
 npm run cdk -- deploy -c stage=dev
 ```
 
-The sign-in buttons on the landing page link to `/auth/login?provider=Google`,
-`SignInWithApple` and `Microsoft`. A button for a provider that is not configured shows a
+The landing page's Get started and Sign in buttons go to `/auth/login`, which redirects to the
+hosted login page (styled in `infra/lib/login-branding.ts`). That page lists a "Continue with
+Google" button (and Apple / Microsoft ones) for each provider configured on the stage, above the
+email form, with no code change. `/auth/login?provider=Google`, `SignInWithApple` or `Microsoft`
+skips the page and goes straight to that provider; for one that is not configured it shows a
 Cognito error page.
+
+The provider icons on those buttons are attached in the branding only for configured providers
+(Cognito rejects an icon for a provider that is not on the pool), so adding a provider to
+`identityProviders` in `infra/lib/config.ts` is all that is needed.
