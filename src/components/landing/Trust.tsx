@@ -6,17 +6,17 @@ const POINTS: Array<{ icon: ReactNode; title: string; body: string }> = [
   {
     icon: <ShieldIcon size={18} />,
     title: "Only you can see them",
-    body: "Everything you upload is tied to your account, and the photos are stored privately.",
+    body: "Your receipts and photos belong to your account and nobody else's, and you can delete any of them whenever you like.",
   },
   {
     icon: <KeyIcon size={18} />,
-    title: "Sign-in that stays put",
-    body: "Your session lives in a protected cookie that page scripts can't read, and signing out ends it right away.",
+    title: "Locked-down sign-in",
+    body: "You stay signed in with a protected cookie that scripts on the page can't read, and signing out ends the session straight away.",
   },
   {
     icon: <CloudIcon size={18} />,
-    title: "Encrypted on the way",
-    body: "Everything is sent over HTTPS and runs on managed AWS services.",
+    title: "Kept on AWS",
+    body: "Everything travels over HTTPS. Photos are read by Amazon Bedrock inside our own AWS account, which doesn't use them to train its models.",
   },
 ];
 
@@ -25,10 +25,10 @@ export function Trust() {
     <section className="mx-auto w-full max-w-[1120px] px-6 py-12 sm:px-8" aria-labelledby="trust-title">
       <div className="rounded-mg-md border border-mg-border bg-mg-surface p-8 shadow-mg-card md:p-10">
         <h2 id="trust-title" className="text-2xl font-semibold leading-8 tracking-[-0.01em]">
-          Your receipts are your business
+          Your receipts are private
         </h2>
         <p className="mt-2 max-w-[520px] text-sm leading-5 text-mg-muted">
-          They show where you shop and what you buy, so we keep them locked down.
+          They show where you shop and what you buy, and we treat them that way.
         </p>
         <ul className="mt-8 grid gap-8 md:grid-cols-3">
           {POINTS.map((p) => (

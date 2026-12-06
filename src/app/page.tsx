@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { Suspense, type CSSProperties } from "react";
 import { AuthError, AuthLinks } from "@/components/landing/AuthLinks";
+import { Coin, Sparkle } from "@/components/landing/Coin";
 import { Faq } from "@/components/landing/Faq";
 import { Features } from "@/components/landing/Features";
 import { HowItWorks } from "@/components/landing/HowItWorks";
@@ -8,11 +9,7 @@ import { CheckIcon, LockIcon, Logo } from "@/components/landing/Icons";
 import { Preview } from "@/components/landing/Preview";
 import { Trust } from "@/components/landing/Trust";
 
-const PROOF = [
-  "Gets the store, date, line items and total",
-  "Files it under groceries, dining or a category of your own",
-  "Misread something? Fix it in a couple of taps",
-];
+const PROOF = ["Point your camera at a receipt", "It fills in the details for you", "Your budgets update on their own"];
 
 export default function Home() {
   return (
@@ -37,19 +34,16 @@ export default function Home() {
               <AuthError />
             </Suspense>
             <h1 className="mg-rise text-[40px] font-semibold leading-[48px] tracking-[-0.02em] sm:text-[56px] sm:leading-[64px]">
-              Stop typing in receipts
+              Snap a receipt. See where your money goes.
             </h1>
             <p
               className="mg-rise mt-5 max-w-[480px] text-base leading-7 text-mg-ink-2"
               style={{ "--mg-delay": "100ms" } as CSSProperties}
             >
-              Take a photo and Coinoisseur reads the receipt, sorts it into a category, and keeps a running tally against
-              the budgets you set.
+              Coinoisseur reads your receipts, sorts the spending into categories and shows how you’re doing against the
+              budgets you set. No typing, no spreadsheets.
             </p>
-            <ul
-              className="mg-rise mt-6 space-y-2.5"
-              style={{ "--mg-delay": "180ms" } as CSSProperties}
-            >
+            <ul className="mg-rise mt-6 space-y-2.5" style={{ "--mg-delay": "180ms" } as CSSProperties}>
               {PROOF.map((p) => (
                 <li key={p} className="flex items-center gap-3 text-sm leading-5 text-mg-ink-2">
                   <span className="grid size-4 shrink-0 place-items-center rounded-full bg-mg-gold text-mg-on-gold">
@@ -71,7 +65,7 @@ export default function Home() {
               </Suspense>
               <p className="mt-4 flex items-center gap-2 text-[13px] leading-[18px] text-mg-muted">
                 <LockIcon size={14} />
-                Quick sign-in, and your receipts stay private.
+                No bank login needed. Your receipts stay private.
               </p>
             </div>
           </div>
@@ -92,18 +86,31 @@ export default function Home() {
           className="mx-auto w-full max-w-[1120px] px-6 pb-24 pt-12 sm:px-8"
           aria-labelledby="start-title"
         >
-          <div className="flex flex-col gap-8 rounded-mg-md border border-mg-border bg-mg-surface p-8 shadow-mg-card md:flex-row md:items-center md:justify-between md:p-10">
-            <div>
+          <div className="relative flex flex-col gap-8 overflow-hidden rounded-mg-md border border-mg-border bg-mg-surface p-8 shadow-mg-card md:flex-row md:items-center md:gap-10 md:p-10">
+            {/* A faint gold light behind the coin */}
+            <div
+              className="pointer-events-none absolute -left-10 top-1/2 size-[360px] -translate-y-1/2 rounded-full"
+              style={{ background: "radial-gradient(circle, rgba(233,188,34,0.12), transparent 65%)" }}
+              aria-hidden="true"
+            />
+            <div className="relative grid shrink-0 place-items-center self-center md:px-4" aria-hidden="true">
+              <Coin size={112} />
+              <Sparkle className="-right-1 top-1" style={{ "--d": "0.4s" } as CSSProperties} />
+              <Sparkle className="-left-2 bottom-5 scale-75" style={{ "--d": "2.1s" } as CSSProperties} />
+              <Sparkle className="right-3 -bottom-1 scale-90" style={{ "--d": "3.3s" } as CSSProperties} />
+            </div>
+            <div className="relative flex-1">
               <h2 id="start-title" className="text-[28px] font-semibold leading-9 tracking-[-0.01em]">
                 Try it on your next receipt
               </h2>
-              <p className="mt-3 max-w-[440px] text-sm leading-5 text-mg-ink-2">
-                Make an account, snap one receipt, and see what your budget looks like.
-              </p>
+              <p className="mt-3 max-w-[500px] text-sm leading-5 text-mg-ink-2">
+                Make an account, snap one receipt, and see what your budget looks like.              </p>
             </div>
-            <Suspense fallback={<div className="h-11 w-52" aria-hidden="true" />}>
-              <AuthLinks variant="hero" />
-            </Suspense>
+            <div className="relative">
+              <Suspense fallback={<div className="h-11 w-52" aria-hidden="true" />}>
+                <AuthLinks variant="hero" />
+              </Suspense>
+            </div>
           </div>
         </section>
       </main>

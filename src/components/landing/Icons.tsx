@@ -101,21 +101,23 @@ export function Logo({ size = 28 }: { size?: number }) {
   return (
     <span className="inline-flex items-center gap-2.5">
       <span className="relative inline-flex text-mg-gold">
-        <svg
-          width={size}
-          height={size}
-          viewBox="0 0 28 28"
-          fill="none"
-          stroke="currentColor"
-          strokeWidth={1.8}
-          strokeLinecap="round"
-          strokeLinejoin="round"
-          aria-hidden="true"
-        >
-          <circle cx="14" cy="14" r="11" />
-          <path d="M18.5 10.5A6 6 0 1 0 18.5 17.5" />
-          <path d="M14 7.5v13" />
-        </svg>
+        <span className="mg-glint inline-flex">
+          <svg
+            width={size}
+            height={size}
+            viewBox="0 0 28 28"
+            fill="none"
+            stroke="currentColor"
+            strokeWidth={1.8}
+            strokeLinecap="round"
+            strokeLinejoin="round"
+            aria-hidden="true"
+          >
+            <circle cx="14" cy="14" r="11" />
+            <path d="M18.5 10.5A6 6 0 1 0 18.5 17.5" />
+            <path d="M14 7.5v13" />
+          </svg>
+        </span>
         <span className="absolute -right-0.5 -top-0.5 size-[7px] rounded-full bg-mg-danger ring-2 ring-mg-bg-top" />
       </span>
       <span className="text-base font-semibold leading-6 text-mg-gold">Coinoisseur</span>

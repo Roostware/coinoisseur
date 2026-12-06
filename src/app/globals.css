@@ -461,6 +461,189 @@ body {
   }
 }
 
+/*
+ * Coin graphics. The 3D coin (Coin.tsx) is a stack of 1px discs between two engraved faces,
+ * turning on its Y axis with a sheen that crosses both faces. The roller (MiniCoin) rides the
+ * "how it works" line as the section scrolls into view, leaving a gold trail. The logo gets
+ * an occasional glint. At rest (reduced motion, or no scroll-driven animation) the coin
+ * sits at a slight angle and the roller sits at the end of its line.
+ */
+.mg-coin {
+  width: var(--coin, 128px);
+  height: var(--coin, 128px);
+  perspective: 800px;
+}
+.mg-coin-bob,
+.mg-coin-spin {
+  position: relative;
+  width: 100%;
+  height: 100%;
+  transform-style: preserve-3d;
+}
+.mg-coin-spin {
+  transform: rotateX(8deg) rotateY(-24deg);
+  filter: drop-shadow(0 10px 22px rgba(233, 188, 34, 0.22));
+}
+.mg-coin-layer,
+.mg-coin-face {
+  position: absolute;
+  inset: 0;
+  border-radius: 50%;
+}
+.mg-coin-layer {
+  background: #b88a10;
+}
+.mg-coin-face {
+  display: grid;
+  place-items: center;
+  overflow: hidden;
+  color: rgba(104, 74, 4, 0.78);
+  backface-visibility: hidden;
+  background: linear-gradient(140deg, var(--mg-gold-hover) 0%, var(--mg-gold) 52%, #c99b13 100%);
+  box-shadow:
+    inset 0 0 0 4px rgba(122, 88, 6, 0.28),
+    inset 0 0 0 6px rgba(255, 238, 160, 0.32);
+}
+.mg-coin-face svg {
+  width: 66%;
+  height: 66%;
+}
+.mg-coin-front {
+  transform: translateZ(4px);
+}
+.mg-coin-back {
+  transform: rotateY(180deg) translateZ(4px);
+}
+.mg-coin-face::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(115deg, transparent 38%, rgba(255, 255, 255, 0.34) 50%, transparent 62%);
+  background-size: 260% 100%;
+  background-position: 140% 0;
+}
+.mg-sparkle {
+  position: absolute;
+  width: 12px;
+  height: 12px;
+}
+
+.mg-glint {
+  position: relative;
+  overflow: hidden;
+  border-radius: 9999px;
+}
+
+/* The line under "how it works": a gold trail with a coin at its head. Static = finished. */
+.mg-roller {
+  position: absolute;
+  top: 50%;
+  left: calc(100% - 24px);
+  margin-top: -12px;
+}
+.mg-trail {
+  transform-origin: left center;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .mg-coin-bob {
+    animation: mg-bob 6s ease-in-out infinite;
+  }
+  .mg-coin-spin {
+    animation: mg-turn 12s linear infinite;
+  }
+  .mg-coin-face::after {
+    animation: mg-sheen 6s ease-in-out infinite;
+  }
+  .mg-sparkle {
+    animation: mg-twinkle 4.8s ease-in-out infinite both;
+    animation-delay: var(--d, 0s);
+  }
+  .mg-glint::after {
+    content: "";
+    position: absolute;
+    inset: 0;
+    background: linear-gradient(115deg, transparent 36%, rgba(242, 202, 66, 0.45) 50%, transparent 64%);
+    transform: translateX(-130%);
+    animation: mg-logo-glint 8s ease-in-out 2.5s infinite;
+  }
+}
+@supports (animation-timeline: view()) {
+  @media (prefers-reduced-motion: no-preference) {
+    .mg-roller {
+      animation: mg-roll linear both;
+      animation-timeline: view();
+      animation-range: entry 25% cover 45%;
+    }
+    .mg-trail {
+      animation: mg-grow linear both;
+      animation-timeline: view();
+      animation-range: entry 25% cover 45%;
+    }
+  }
+}
+@keyframes mg-turn {
+  from {
+    transform: rotateX(8deg) rotateY(0deg);
+  }
+  to {
+    transform: rotateX(8deg) rotateY(360deg);
+  }
+}
+@keyframes mg-bob {
+  0%,
+  100% {
+    transform: translateY(0);
+  }
+  50% {
+    transform: translateY(-7px);
+  }
+}
+@keyframes mg-sheen {
+  0%,
+  55% {
+    background-position: 140% 0;
+  }
+  80%,
+  100% {
+    background-position: -40% 0;
+  }
+}
+@keyframes mg-twinkle {
+  0%,
+  100% {
+    opacity: 0;
+    transform: scale(0.3) rotate(0deg);
+  }
+  45% {
+    opacity: 1;
+    transform: scale(1) rotate(45deg);
+  }
+  70% {
+    opacity: 0;
+    transform: scale(0.4) rotate(90deg);
+  }
+}
+@keyframes mg-logo-glint {
+  0%,
+  72% {
+    transform: translateX(-130%);
+  }
+  100% {
+    transform: translateX(130%);
+  }
+}
+@keyframes mg-roll {
+  from {
+    left: 0;
+    transform: rotate(0deg);
+  }
+  to {
+    left: calc(100% - 24px);
+    transform: rotate(900deg);
+  }
+}
+
 /* FAQ: a native disclosure; the chevron turns when open (see Faq.tsx). */
 .mg-faq summary {
   list-style: none;
