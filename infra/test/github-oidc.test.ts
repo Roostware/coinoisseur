@@ -3,27 +3,38 @@ import { Template } from "aws-cdk-lib/assertions";
 import { describe, expect, it } from "vitest";
 import { GithubOidcStack } from "../lib/github-oidc-stack";
 
-function synth(): Template {
+function synth(subjectPrefix?: string): Template {
   const stack = new GithubOidcStack(new App(), "Test", {
     githubRepo: "Roostware/coinoisseur",
     branch: "main",
     stage: "dev",
+    subjectPrefix,
     env: { account: "123456789012", region: "us-east-1" },
   });
   return Template.fromStack(stack);
 }
 
+function trustOf(t: Template): string {
+  const [role] = Object.values(t.findResources("AWS::IAM::Role"));
+  return JSON.stringify(role!.Properties.AssumeRolePolicyDocument);
+}
+
 describe("GithubOidcStack", () => {
   const template = synth();
+
+  it("defaults to the name-based subject, and supports GitHub's immutable id-based subject", () => {
+    expect(trustOf(template)).toContain('"token.actions.githubusercontent.com:sub":"repo:Roostware/coinoisseur:ref:refs/heads/main"');
+    expect(trustOf(synth("repo:Roostware@316782423/coinoisseur@1485950186"))).toContain(
+      '"token.actions.githubusercontent.com:sub":"repo:Roostware@316782423/coinoisseur@1485950186:ref:refs/heads/main"',
+    );
+  });
 
   it("trusts GitHub's OIDC provider for exactly one repository and branch", () => {
     template.hasResourceProperties("AWS::IAM::OIDCProvider", {
       Url: "https://token.actions.githubusercontent.com",
       ClientIdList: ["sts.amazonaws.com"],
     });
-    const [role] = Object.values(template.findResources("AWS::IAM::Role"));
-    const trust = JSON.stringify(role!.Properties.AssumeRolePolicyDocument);
-    expect(trust).toContain('"token.actions.githubusercontent.com:sub":"repo:Roostware/coinoisseur:ref:refs/heads/main"');
+    const trust = trustOf(template);
     expect(trust).toContain('"token.actions.githubusercontent.com:aud":"sts.amazonaws.com"');
     // An exact match (StringEquals), never a wildcard that pull requests or forks could satisfy.
     expect(trust).not.toContain("StringLike");

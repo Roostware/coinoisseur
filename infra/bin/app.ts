@@ -14,6 +14,8 @@ if (app.node.tryGetContext("component") === "github-oidc") {
   // Only the stage that GitHub Actions deploys automatically (dev) gets a deploy role.
   new GithubOidcStack(app, `Coinoisseur-github-${stage}`, {
     githubRepo: "Roostware/coinoisseur",
+    // This repository issues GitHub's immutable subject claims (owner and repo ids included).
+    subjectPrefix: "repo:Roostware@316782423/coinoisseur@1485950186",
     branch: "main",
     stage,
     env,
