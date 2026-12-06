@@ -38,6 +38,20 @@ describe("CoinoisseurStack", () => {
     template.resourceCountIs("AWS::Cognito::ManagedLoginBranding", 1);
   });
 
+  it("only attaches provider icons for providers that exist, and keeps the logo within Cognito's 4:1 limit", () => {
+    // dev has no identity providers: Cognito rejects an icon for a provider that is not on the pool.
+    const bare = synth();
+    const [branding] = Object.values(bare.findResources("AWS::Cognito::ManagedLoginBranding"));
+    const assets = branding.Properties.Assets as Array<{ Category: string; Bytes: string }>;
+    expect(assets.filter((a) => a.Category === "IDP_BUTTON_ICON")).toEqual([]);
+
+    const logo = assets.find((a) => a.Category === "FORM_LOGO")!;
+    const svg = Buffer.from(logo.Bytes, "base64").toString();
+    const [, w, h] = svg.match(/<svg width="(\d+)" height="(\d+)"/)!;
+    expect(Number(w) / Number(h)).toBeLessThanOrEqual(4);
+    expect(Number(w) / Number(h)).toBeGreaterThanOrEqual(1);
+  }, 60_000);
+
   it("brands managed login with the Midnight Gold theme", () => {
     template.hasResourceProperties("AWS::Cognito::ManagedLoginBranding", {
       UseCognitoProvidedValues: false,

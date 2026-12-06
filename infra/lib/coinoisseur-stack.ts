@@ -504,13 +504,15 @@ function handler(event) {
 
     // Managed login v2 shows nothing for a client without a branding style. This one carries the
     // Roostware Midnight Gold look so the hosted sign-in pages match the app.
-    new cognito.CfnManagedLoginBranding(this, "LoginBranding", {
+    const loginBranding = new cognito.CfnManagedLoginBranding(this, "LoginBranding", {
       userPoolId: userPool.userPoolId,
       clientId: webClient.userPoolClientId,
       useCognitoProvidedValues: false,
       settings: loginBrandingSettings,
-      assets: loginBrandingAssets(),
+      assets: loginBrandingAssets({ google: !!idps.google, apple: !!idps.apple, microsoft: !!idps.microsoft }),
     });
+    // Provider icons attach by provider name, so the providers must exist first.
+    for (const idp of idpConstructs) loginBranding.node.addDependency(idp);
 
     new ssm.StringParameter(this, "RuntimeConfig", {
       parameterName: runtimeConfigParamName,

@@ -180,14 +180,24 @@ function svgAsset(
   };
 }
 
-export function loginBrandingAssets(): cognito.CfnManagedLoginBranding.AssetTypeProperty[] {
-  return [
+/** Which identity providers exist on the user pool (an icon can only be attached to one that does). */
+export interface EnabledProviders {
+  google?: boolean;
+  apple?: boolean;
+  microsoft?: boolean;
+}
+
+export function loginBrandingAssets(enabled: EnabledProviders): cognito.CfnManagedLoginBranding.AssetTypeProperty[] {
+  const assets = [
+    // Cognito requires logo assets to be between 1:1 and 4:1 (width:height); this one is 192x52.
     svgAsset("form-logo.svg", "FORM_LOGO"),
     svgAsset("page-background.svg", "PAGE_BACKGROUND"),
     svgAsset("favicon.svg", "FAVICON_SVG"),
-    // Resource ids are the identity provider names the user pool client uses.
-    svgAsset("idp-google.svg", "IDP_BUTTON_ICON", "Google"),
-    svgAsset("idp-apple.svg", "IDP_BUTTON_ICON", "SignInWithApple"),
-    svgAsset("idp-microsoft.svg", "IDP_BUTTON_ICON", "Microsoft"),
   ];
+  // Resource ids are the identity provider names; Cognito rejects an icon for a provider that
+  // is not on the pool, so each icon is included only when its provider is configured.
+  if (enabled.google) assets.push(svgAsset("idp-google.svg", "IDP_BUTTON_ICON", "Google"));
+  if (enabled.apple) assets.push(svgAsset("idp-apple.svg", "IDP_BUTTON_ICON", "SignInWithApple"));
+  if (enabled.microsoft) assets.push(svgAsset("idp-microsoft.svg", "IDP_BUTTON_ICON", "Microsoft"));
+  return assets;
 }
