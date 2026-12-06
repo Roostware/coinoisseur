@@ -20,11 +20,11 @@ export const PAD = 16; // the canvas layer extends this far past the stage on ev
 const T = {
   scanA: 0.6, // scan line starts moving
   scanB: 2.2, // and reaches the bottom of the paper
-  flyAt: 2.35, // first pixels head for the dashboard
+  flyAt: 2.7, // first pixels head for the dashboard
   flySpread: 0.7, // the rest follow over this long, top of the dashboard first
   flyDur: 0.95, // each pixel's trip
-  fadeA: 3.85, // the real dashboard fades in while the pixels fade out
-  end: 4.5, // all done, loop stops
+  fadeA: 4.2, // the real dashboard fades in while the pixels fade out
+  end: 4.85, // all done, loop stops
 } as const;
 
 type RGB = [number, number, number];
@@ -52,7 +52,7 @@ const VERT = `#version 300 es
 precision highp float;
 in vec2 aStart;
 in vec2 aEnd;
-in vec4 aR;   // seed, curve, jitter, stagger
+in vec4 aR;   // seed (negative: an extra pixel, never a digit), curve, jitter, stagger
 in vec3 aC0;  // color on the paper
 in vec3 aC1;  // color in the dashboard
 in vec2 aS;   // size on the paper, size in the dashboard (CSS px)
@@ -65,7 +65,8 @@ out float vGl;
 flat out float vId;
 float h(float n) { return fract(sin(n * 91.345) * 47453.5453); }
 void main() {
-  float seed = aR.x;
+  float seed = abs(aR.x);
+  float extra = step(aR.x, 0.0);
   float yRel = clamp((aStart.y - uScan.z) / uScan.w, 0.0, 1.0);
   float tb = uScan.x + (uScan.y - uScan.x) * yRel + aR.z * 0.12; // the scan line reaches this pixel
   float since = uT - tb;
@@ -80,18 +81,24 @@ void main() {
   vec2 perp = normalize(vec2(-d.y, d.x) + vec2(0.0001));
   vec2 p = mix(p0, aEnd, e) + perp * sin(3.14159 * e) * aR.y * 34.0;
 
-  float sz = mix(aS.x * mix(1.0, 0.8, v), aS.y, smoothstep(0.0, 1.0, e));
-  float glyph = smoothstep(0.0, 0.3, since) * (1.0 - smoothstep(0.7, 1.0, e));
+  // Roughly 6 in 10 pixels become readable digits; the others shrink to dim specks so the digits have room.
+  float digit = step(0.4, h(seed + 9.0)) * (1.0 - extra);
+  float bin = smoothstep(0.0, 0.3, since);
+  float sBin = mix(aS.x, aS.x * mix(0.42, 1.3, digit), bin);
+  float sz = mix(sBin, aS.y, smoothstep(0.0, 1.0, e));
+  float glyph = digit * bin * (1.0 - smoothstep(0.7, 1.0, e));
+  float dim = mix(1.0, mix(0.55, 1.0, digit), bin);
+  dim = mix(dim, 1.0, smoothstep(0.5, 1.0, e));
   float live = smoothstep(0.0, 0.04, since);
 
-  vec3 gold = vec3(0.914, 0.737, 0.133) * (0.72 + 0.28 * h(seed + 5.0));
+  vec3 gold = vec3(0.98, 0.80, 0.22) * (0.88 + 0.12 * h(seed + 5.0));
   vec3 col = mix(aC0, gold, smoothstep(0.0, 0.3, since));
   col += (1.0 - smoothstep(0.0, 0.3, since)) * vec3(0.55, 0.45, 0.15); // a flash as the line passes
   col = mix(col, aC1, smoothstep(0.55, 1.0, e));
 
-  vCol = vec4(col, live * uFade);
+  vCol = vec4(col, live * uFade * dim);
   vGl = glyph;
-  vId = floor(h(seed + floor((uT + seed) * 5.0)) * 2.0);
+  vId = floor(h(seed + floor((uT + seed) * 3.0)) * 2.0);
   float on = step(0.0, since);
   gl_Position = vec4(p.x / uRes.x * 2.0 - 1.0, 1.0 - p.y / uRes.y * 2.0, 0.0, 1.0) + vec4(0.0, 0.0, 2.0 * (1.0 - on), 0.0);
   gl_PointSize = sz * uDpr;
@@ -260,15 +267,15 @@ export function createHeroScan(opts: HeroScanOptions): HeroScan | null {
 
   // Binary glyph atlas: "0" and "1" side by side, used as an alpha mask.
   const atlas = document.createElement("canvas");
-  atlas.width = 64;
-  atlas.height = 32;
+  atlas.width = 128;
+  atlas.height = 64;
   const actx = atlas.getContext("2d")!;
   actx.fillStyle = "#fff";
-  actx.font = `700 30px ${MONO}`;
+  actx.font = `700 64px ${MONO}`;
   actx.textAlign = "center";
   actx.textBaseline = "middle";
-  actx.fillText("0", 16, 17);
-  actx.fillText("1", 48, 17);
+  actx.fillText("0", 32, 34);
+  actx.fillText("1", 96, 34);
   const tex = gl.createTexture();
   gl.bindTexture(gl.TEXTURE_2D, tex);
   gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, atlas);
@@ -335,7 +342,7 @@ export function createHeroScan(opts: HeroScanOptions): HeroScan | null {
     // Where the paper sits: centered on the dashboard card, sized to the space available.
     const fig = stage.querySelector("figure") as HTMLElement | null;
     const fb = (fig && layoutBox(fig, stage)) || { x: 0, y: 0, w: stage.offsetWidth, h: stage.offsetHeight };
-    const s = Math.min(1, (fb.w * 0.6) / 250, (fb.h * 0.78) / 340);
+    const s = Math.min(1.6, (fb.w * 0.68) / 250, (fb.h * 0.86) / 340);
     const cols = Math.max(8, Math.floor((250 * s) / CELL));
     const rows = Math.max(10, Math.floor((340 * s) / CELL));
     const pw = cols * CELL;
@@ -415,11 +422,11 @@ export function createHeroScan(opts: HeroScanOptions): HeroScan | null {
     const starts = Array.from({ length: count }, (_, i) => {
       if (i < cells) {
         const c = i % cols, r = Math.floor(i / cols);
-        return { x: paperBox.x + (c + 0.5) * CELL, y: paperBox.y + (r + 0.5) * CELL, ci: i, s: CELL };
+        return { x: paperBox.x + (c + 0.5) * CELL, y: paperBox.y + (r + 0.5) * CELL, ci: i, s: CELL, extra: false };
       }
       const ci = Math.floor(rnd() * cells);
       const c = ci % cols, r = Math.floor(ci / cols);
-      return { x: paperBox.x + (c + 0.5 + (rnd() - 0.5) * 0.8) * CELL, y: paperBox.y + (r + 0.5 + (rnd() - 0.5) * 0.8) * CELL, ci, s: CELL * 0.7 };
+      return { x: paperBox.x + (c + 0.5 + (rnd() - 0.5) * 0.8) * CELL, y: paperBox.y + (r + 0.5 + (rnd() - 0.5) * 0.8) * CELL, ci, s: CELL * 0.7, extra: true };
     });
     const key = (y: number) => y / H + rnd() * 0.25;
     const sOrder = starts.map((p, i) => [key(p.y), i] as const).sort((a, b) => a[0] - b[0]);
@@ -432,7 +439,7 @@ export function createHeroScan(opts: HeroScanOptions): HeroScan | null {
       const o = k * FLOATS;
       data[o] = sp.x; data[o + 1] = sp.y;
       data[o + 2] = tp.x; data[o + 3] = tp.y;
-      data[o + 4] = rnd() * 100; // seed
+      data[o + 4] = (sp.extra ? -1 : 1) * (1 + rnd() * 100); // seed; negative marks an extra pixel
       data[o + 5] = (rnd() - 0.5) * 2; // curve
       data[o + 6] = rnd(); // jitter
       data[o + 7] = clamp((tp.y / H) * 0.8 + rnd() * 0.2, 0, 1); // stagger
