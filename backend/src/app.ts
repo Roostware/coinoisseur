@@ -191,6 +191,15 @@ export function createApp(deps: AppDeps) {
     const cookieState = parseCookies(c.req.header("cookie"))[OAUTH_STATE_COOKIE];
     const stateMatches = !!state && !!cookieState && safeEqual(state, cookieState);
 
+    // Diagnostics only: parameter names and Cognito's error text, never codes, state values or tokens.
+    log("Auth callback", {
+      params: Object.keys(c.req.query()),
+      hasCookie: !!cookieState,
+      stateMatches,
+      error: c.req.query("error"),
+      errorDescription: (c.req.query("error_description") ?? "").slice(0, 200) || undefined,
+    });
+
     const error = c.req.query("error");
     if (error) {
       // After the pre sign-up trigger links a new social identity to an existing account,
