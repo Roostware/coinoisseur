@@ -1,36 +1,105 @@
-This is a [Next.js](https://nextjs.org) project bootstrapped with [`create-next-app`](https://nextjs.org/docs/app/api-reference/cli/create-next-app).
+# Coinoisseur
 
-## Getting Started
+A budgeting app: scan receipts, have them read automatically, and track spending against
+monthly category budgets. Serverless on AWS, pay-per-use, no servers or VPC to manage.
 
-First, run the development server:
+## Architecture
 
-```bash
-npm run dev
-# or
-yarn dev
-# or
-pnpm dev
-# or
-bun dev
+```
+              Route 53 (optional custom domain) → CloudFront (HTTPS, security headers)
+                 ├── /*       → S3: static Next.js export (out/)
+                 └── /api/*, /auth/* → API Gateway HTTP API → Lambda "Api" (Hono)
+                                          ├── DynamoDB: sessions, sign-in state, scan limits
+                                          ├── Aurora DSQL: users, categories/budgets, receipts
+                                          ├── S3 receipts bucket: presigned upload / view links
+                                          └── Cognito: managed login (email+password, Google,
+                                                       Apple, Microsoft)
+ Browser ── presigned POST ──► S3 receipts/{userId}/{receiptId}.jpg
+                                   └─ ObjectCreated ─► SQS (+ DLQ) ─► Lambda "Processor"
+                                                                        └─ Bedrock (Nova 2 Lite)
+                                                                           → DSQL
 ```
 
-Open [http://localhost:3000](http://localhost:3000) with your browser to see the result.
+* **Server-side sessions.** The API Lambda runs the OAuth code + PKCE flow against Cognito as a
+  confidential client, then issues its own `__Host-session` cookie (HttpOnly, Secure,
+  SameSite=Lax). Tokens never reach browser JavaScript; only a hash of the session token is
+  stored. Writes require an `x-csrf: 1` header. Logging out deletes the session immediately.
+* **Per-user data isolation** is enforced in `backend/src/data/repo.ts`: every query filters by
+  the session's user id (Aurora DSQL has no row-level security). Every table's primary key
+  starts with `user_id`.
+* **Receipt scanning** runs asynchronously: the page polls the receipt until it is `PROCESSED`
+  or `FAILED`. Failed receipts can be filled in manually. Per-user daily scan limit (default 50)
+  caps Bedrock spend.
+* **No VPC**, so no NAT gateway cost. The API only answers requests that carry CloudFront's
+  secret origin header.
 
-You can start editing the page by modifying `app/page.tsx`. The page auto-updates as you edit the file.
+## Repository layout
 
-This project uses [`next/font`](https://nextjs.org/docs/app/building-your-application/optimizing/fonts) to automatically optimize and load [Geist](https://vercel.com/font), a new font family for Vercel.
+| Path | What |
+|---|---|
+| `src/` | Next.js frontend (static export; data fetched in the browser with SWR) |
+| `shared/types.ts` | API types shared by frontend and backend |
+| `backend/src/app.ts` | API + auth routes (Hono) |
+| `backend/src/receipts/` | S3 key layout, Bedrock extraction, SQS processor |
+| `backend/migrations/` | DSQL schema (one DDL per statement, no foreign keys, `CREATE INDEX ASYNC`) |
+| `backend/scripts/migrate.ts` | Applies migrations and the least-privilege DB grants |
+| `infra/` | AWS CDK app (`infra/lib/coinoisseur-stack.ts`, per-stage settings in `infra/lib/config.ts`) |
+| `docs/identity-providers.md` | Setting up Google, Apple and Microsoft sign-in |
 
-## Learn More
+## Commands
 
-To learn more about Next.js, take a look at the following resources:
+```bash
+npm install
+npm run lint && npm run typecheck && npm test   # all checks
+npm run build                                   # static export to out/
+```
 
-- [Next.js Documentation](https://nextjs.org/docs) - learn about Next.js features and API.
-- [Learn Next.js](https://nextjs.org/learn) - an interactive Next.js tutorial.
+## Deploying
 
-You can check out [the Next.js GitHub repository](https://github.com/vercel/next.js) - your feedback and contributions are welcome!
+Prerequisites: Node 22+, AWS CLI v2 with credentials for the target account.
 
-## Deploy on Vercel
+```bash
+# one-time per account/region
+npm run cdk -- bootstrap aws://<ACCOUNT_ID>/us-east-1
 
-The easiest way to deploy your Next.js app is to use the [Vercel Platform](https://vercel.com/new?utm_medium=default-template&filter=next.js&utm_source=create-next-app&utm_campaign=create-next-app-readme) from the creators of Next.js.
+# every deploy (dev stage by default; add `-c stage=prod` for production)
+npm run build
+npm run cdk -- diff -c stage=dev
+npm run cdk -- deploy -c stage=dev
 
-Check out our [Next.js deployment documentation](https://nextjs.org/docs/app/building-your-application/deploying) for more details.
+# after the first deploy and whenever backend/migrations changes
+npm run migrate -- --stage dev
+```
+
+The `AppUrl` output is the site. `migrate` creates the tables and the `coinoisseur_app` database
+role mapped to the two Lambda roles; the app returns errors until it has run once.
+
+Sign-in with email + password works right after the first deploy. To add Google, Apple and
+Microsoft, follow [docs/identity-providers.md](docs/identity-providers.md).
+
+### Before going to production
+
+* Cognito sends verification emails from its shared default sender, limited to a small daily
+  quota. Configure Amazon SES and the user pool's `email` setting before real users sign up.
+* Set `alertEmail` (and `monthlyBudgetUsd`) for the prod stage in `infra/lib/config.ts`.
+* Add a custom domain: an ACM certificate in us-east-1, `domainNames`/`certificate` on the
+  distribution, and the new origin in the Cognito callback/logout URLs.
+
+## Local development
+
+Run the frontend locally against the deployed **dev** stack (its API, database and sign-in):
+
+```bash
+COINOISSEUR_API_ORIGIN=https://<dev AppUrl domain> npm run dev
+```
+
+`next dev` proxies `/api` and `/auth` to the dev stack, and the dev stage allows
+`http://localhost:3000` as a sign-in redirect. Use Chrome or Firefox: they accept `Secure`
+cookies on `http://localhost`; Safari does not.
+
+## Costs
+
+Everything is pay-per-use. At low traffic, the main cost is Bedrock: roughly a fraction of a
+cent per receipt with Nova 2 Lite. Switch models in `infra/lib/config.ts` (`bedrock`), e.g. to
+`us.anthropic.claude-haiku-5-5` for higher accuracy at higher cost. Aurora DSQL, DynamoDB,
+Lambda, Cognito (Essentials) and S3 have free allowances that cover early usage.
