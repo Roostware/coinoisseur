@@ -47,15 +47,19 @@ export function HeroStage({ children, className = "", style }: { children: React
         return;
       }
       scan.current = engine;
+      // "Visible enough" is measured in pixels, not as a ratio: on a short phone the stage can be
+      // taller than twice the screen, so no ratio threshold would ever be reached.
       io = new IntersectionObserver(
         ([entry]) => {
-          engine.setVisible(entry.isIntersecting);
-          if (entry.isIntersecting && !started) {
+          const need = Math.min(entry.boundingClientRect.height * 0.5, window.innerHeight * 0.45);
+          const on = entry.isIntersecting && entry.intersectionRect.height >= need;
+          engine.setVisible(on);
+          if (on && !started) {
             started = true;
             engine.play();
           }
         },
-        { threshold: 0.5 },
+        { threshold: [0, 0.1, 0.2, 0.3, 0.4, 0.5, 0.6, 0.7, 0.8, 0.9, 1] },
       );
       io.observe(el);
     });
