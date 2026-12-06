@@ -56,7 +56,7 @@ describe("CoinoisseurStack", () => {
     template.hasResourceProperties("AWS::Cognito::ManagedLoginBranding", {
       UseCognitoProvidedValues: false,
       Settings: Match.objectLike({
-        categories: Match.objectLike({ global: Match.objectLike({ colorSchemeMode: "DARK" }) }),
+        categories: Match.objectLike({ global: Match.objectLike({ colorSchemeMode: "LIGHT" }) }),
         components: Match.objectLike({
           primaryButton: Match.objectLike({
             darkMode: Match.objectLike({ defaults: { backgroundColor: "e9bc22ff", textColor: "1d2027ff" } }),

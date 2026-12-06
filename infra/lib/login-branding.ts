@@ -53,8 +53,10 @@ const status = (indicator: string) => ({
   indicatorColor: c(indicator),
 });
 
-// The design system is dark only, so only the dark mode block is meaningful. The light block
-// mirrors it so a client that ignores `colorSchemeMode` still gets the same look.
+// The design system is dark only, so the palette below is used for both the light and dark mode
+// blocks. The page itself is set to Cognito's *light* scheme (see colorSchemeMode): in Cognito's
+// DARK scheme its own built-in dark tokens (`.awsui-dark-mode`) out-rank the branding's `body`
+// tokens, so the card, inputs and links would keep Cognito's navy and blue instead of this palette.
 const dark = {
   secondaryButton: outlinedButton,
   form: { backgroundColor: c(T.surface), borderColor: c(T.border) },
@@ -92,7 +94,8 @@ const dark = {
   divider: { borderColor: c(T.borderStrong) },
   focusState: { borderColor: c(T.gold) },
   inputLabel: { textColor: c(T.ink) },
-  link: { defaults: { textColor: c(T.ink) }, hover: { textColor: c(T.gold) } },
+  // Cognito does not underline links, and cream-on-cream would not read as a link, so they are gold.
+  link: { defaults: { textColor: c(T.gold) }, hover: { textColor: c(T.goldHover) } },
 };
 
 export const loginBrandingSettings = {
@@ -157,7 +160,8 @@ export const loginBrandingSettings = {
       ],
     },
     global: {
-      colorSchemeMode: "DARK",
+      // Deliberately LIGHT, see the note above `dark`. The palette is dark either way.
+      colorSchemeMode: "LIGHT",
       pageFooter: { enabled: false },
       pageHeader: { enabled: false },
       spacingDensity: "REGULAR",
@@ -166,18 +170,20 @@ export const loginBrandingSettings = {
   },
 };
 
+/** The same SVG for both color modes, so the page looks the same whichever scheme Cognito picks. */
 function svgAsset(
   file: string,
   category: string,
   resourceId?: string,
-): cognito.CfnManagedLoginBranding.AssetTypeProperty {
-  return {
+): cognito.CfnManagedLoginBranding.AssetTypeProperty[] {
+  const bytes = fs.readFileSync(path.join(ASSET_DIR, file)).toString("base64");
+  return (["LIGHT", "DARK"] as const).map((colorMode) => ({
     category,
-    colorMode: "DARK",
+    colorMode,
     extension: "SVG",
-    bytes: fs.readFileSync(path.join(ASSET_DIR, file)).toString("base64"),
+    bytes,
     ...(resourceId ? { resourceId } : {}),
-  };
+  }));
 }
 
 /** Which identity providers exist on the user pool (an icon can only be attached to one that does). */
@@ -190,14 +196,14 @@ export interface EnabledProviders {
 export function loginBrandingAssets(enabled: EnabledProviders): cognito.CfnManagedLoginBranding.AssetTypeProperty[] {
   const assets = [
     // Cognito requires logo assets to be between 1:1 and 4:1 (width:height); this one is 192x52.
-    svgAsset("form-logo.svg", "FORM_LOGO"),
-    svgAsset("page-background.svg", "PAGE_BACKGROUND"),
-    svgAsset("favicon.svg", "FAVICON_SVG"),
+    ...svgAsset("form-logo.svg", "FORM_LOGO"),
+    ...svgAsset("page-background.svg", "PAGE_BACKGROUND"),
+    ...svgAsset("favicon.svg", "FAVICON_SVG"),
   ];
   // Resource ids are the identity provider names; Cognito rejects an icon for a provider that
   // is not on the pool, so each icon is included only when its provider is configured.
-  if (enabled.google) assets.push(svgAsset("idp-google.svg", "IDP_BUTTON_ICON", "Google"));
-  if (enabled.apple) assets.push(svgAsset("idp-apple.svg", "IDP_BUTTON_ICON", "SignInWithApple"));
-  if (enabled.microsoft) assets.push(svgAsset("idp-microsoft.svg", "IDP_BUTTON_ICON", "Microsoft"));
+  if (enabled.google) assets.push(...svgAsset("idp-google.svg", "IDP_BUTTON_ICON", "Google"));
+  if (enabled.apple) assets.push(...svgAsset("idp-apple.svg", "IDP_BUTTON_ICON", "SignInWithApple"));
+  if (enabled.microsoft) assets.push(...svgAsset("idp-microsoft.svg", "IDP_BUTTON_ICON", "Microsoft"));
   return assets;
 }
