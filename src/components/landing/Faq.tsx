@@ -3,24 +3,24 @@ import { ChevronDownIcon } from "./Icons";
 /** Native disclosure elements: keyboard and screen reader friendly with no client JavaScript. */
 const QUESTIONS = [
   {
-    q: "What if it reads a receipt wrong?",
-    a: "Open the receipt and correct the merchant, date, line items or total. If a scan fails completely, you can fill the receipt in by hand.",
+    q: "What if it gets a receipt wrong?",
+    a: "Open it and fix the store, date, items or total. If a scan fails outright, you can type the whole thing in yourself.",
   },
   {
-    q: "Which receipts work best?",
-    a: "Printed receipts photographed flat, in good light, with the whole slip in frame. Photos are shrunk in your browser before they upload, so large camera images are fine.",
+    q: "What should I photograph?",
+    a: "Printed receipts, laid flat, in decent light, with the whole slip in the frame. Big phone photos are fine. We shrink them before they upload.",
   },
   {
-    q: "How long does reading take?",
-    a: "It happens in the background, so you can upload a receipt and carry on. It switches to Ready when it's done.",
+    q: "How long does it take?",
+    a: "Not long, and you don't have to sit there. Upload it and move on. It flips to Ready when it's done.",
   },
   {
     q: "Who can see my receipts?",
-    a: "Only you. Each account's data is kept separate, receipt photos are stored privately, and signing out ends your session right away.",
+    a: "Only you. Your data is kept separate from everyone else's, the photos are private, and signing out ends your session immediately.",
   },
   {
     q: "Is there a limit on scans?",
-    a: "Each account has a generous daily limit, set well above normal use, which keeps costs in check for everyone.",
+    a: "Yes, a daily one, set well above what most people need. It stops our costs from running away.",
   },
 ];
 
@@ -30,10 +30,10 @@ export function Faq() {
       <div className="grid gap-8 lg:grid-cols-[1fr_2fr] lg:gap-12">
         <div>
           <h2 id="faq-title" className="text-2xl font-semibold leading-8 tracking-[-0.01em]">
-            Questions, answered
+            Common questions
           </h2>
           <p className="mt-2 max-w-[320px] text-sm leading-5 text-mg-muted">
-            The short version of what people ask before their first receipt.
+            Short answers, no fine print.
           </p>
         </div>
         <div className="mg-faq divide-y divide-mg-border rounded-mg-md border border-mg-border bg-mg-surface shadow-mg-card">
