@@ -3,7 +3,6 @@ import { Suspense, type CSSProperties, type ReactNode } from "react";
 import { AuthError, AuthLinks } from "@/components/landing/AuthLinks";
 import { GaugeIcon, LockIcon, Logo, ScanIcon, TagIcon } from "@/components/landing/Icons";
 import { Preview } from "@/components/landing/Preview";
-import { SignIn } from "./SignIn";
 
 const FEATURES: Array<{ icon: ReactNode; title: string; body: string }> = [
   {
@@ -130,24 +129,23 @@ export default function Home() {
           </ol>
         </section>
 
-        {/* Final call to action with the full sign-in card */}
+        {/* Final call to action. The sign-in options live on the hosted login page, one click away. */}
         <section
           id="start"
-          className="mx-auto grid w-full max-w-[1120px] items-center gap-10 px-6 pb-24 pt-12 sm:px-8 md:grid-cols-2"
+          className="mx-auto w-full max-w-[1120px] px-6 pb-24 pt-12 sm:px-8"
           aria-labelledby="start-title"
         >
-          <div>
-            <h2 id="start-title" className="text-[28px] font-semibold leading-9 tracking-[-0.01em]">
-              Start with your next receipt
-            </h2>
-            <p className="mt-3 max-w-[420px] text-sm leading-5 text-mg-ink-2">
-              Create an account, upload a receipt and watch your first budget take shape.
-            </p>
-          </div>
-          <div className="w-full max-w-[400px] rounded-mg-md border border-mg-border bg-mg-surface p-6 shadow-mg-card md:justify-self-end">
-            <h3 className="mb-5 text-base font-semibold leading-6">Sign in or create an account</h3>
-            <Suspense fallback={<div className="h-[300px]" aria-hidden="true" />}>
-              <SignIn />
+          <div className="flex flex-col gap-8 rounded-mg-md border border-mg-border bg-mg-surface p-8 shadow-mg-card md:flex-row md:items-center md:justify-between md:p-10">
+            <div>
+              <h2 id="start-title" className="text-[28px] font-semibold leading-9 tracking-[-0.01em]">
+                Start with your next receipt
+              </h2>
+              <p className="mt-3 max-w-[440px] text-sm leading-5 text-mg-ink-2">
+                Create an account, upload a receipt and watch your first budget take shape.
+              </p>
+            </div>
+            <Suspense fallback={<div className="h-11 w-52" aria-hidden="true" />}>
+              <AuthLinks variant="hero" />
             </Suspense>
           </div>
         </section>

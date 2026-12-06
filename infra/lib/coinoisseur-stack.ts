@@ -33,6 +33,7 @@ import {
 } from "aws-cdk-lib";
 import type { Construct } from "constructs";
 import { MICROSOFT_CONSUMERS_TENANT, type StageConfig } from "./config";
+import { loginBrandingAssets, loginBrandingSettings } from "./login-branding";
 
 const REPO_ROOT = path.join(__dirname, "..", "..");
 const BACKEND = path.join(REPO_ROOT, "backend");
@@ -501,11 +502,14 @@ function handler(event) {
     });
     for (const idp of idpConstructs) webClient.node.addDependency(idp);
 
-    // Managed login v2 shows nothing for a client without a branding style.
+    // Managed login v2 shows nothing for a client without a branding style. This one carries the
+    // Roostware Midnight Gold look so the hosted sign-in pages match the app.
     new cognito.CfnManagedLoginBranding(this, "LoginBranding", {
       userPoolId: userPool.userPoolId,
       clientId: webClient.userPoolClientId,
-      useCognitoProvidedValues: true,
+      useCognitoProvidedValues: false,
+      settings: loginBrandingSettings,
+      assets: loginBrandingAssets(),
     });
 
     new ssm.StringParameter(this, "RuntimeConfig", {

@@ -38,6 +38,24 @@ describe("CoinoisseurStack", () => {
     template.resourceCountIs("AWS::Cognito::ManagedLoginBranding", 1);
   });
 
+  it("brands managed login with the Midnight Gold theme", () => {
+    template.hasResourceProperties("AWS::Cognito::ManagedLoginBranding", {
+      UseCognitoProvidedValues: false,
+      Settings: Match.objectLike({
+        categories: Match.objectLike({ global: Match.objectLike({ colorSchemeMode: "DARK" }) }),
+        components: Match.objectLike({
+          primaryButton: Match.objectLike({
+            darkMode: Match.objectLike({ defaults: { backgroundColor: "e9bc22ff", textColor: "1d2027ff" } }),
+          }),
+        }),
+      }),
+      Assets: Match.arrayWith([
+        Match.objectLike({ Category: "FORM_LOGO", Extension: "SVG" }),
+        Match.objectLike({ Category: "IDP_BUTTON_ICON", ResourceId: "Microsoft" }),
+      ]),
+    });
+  });
+
   it("configures Microsoft with the consumers tenant issuer", () => {
     template.hasResourceProperties("AWS::Cognito::UserPoolIdentityProvider", {
       ProviderName: "Microsoft",
