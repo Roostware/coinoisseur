@@ -1,0 +1,92 @@
+// Types shared by the frontend (src/) and the backend (backend/).
+// Money is always integer minor units (cents) to avoid floating-point errors.
+
+export type ReceiptStatus = "PENDING" | "PROCESSING" | "PROCESSED" | "FAILED";
+
+/** Cognito identity provider names, as passed to /auth/login?provider=... */
+export const IDENTITY_PROVIDERS = ["Google", "SignInWithApple", "Microsoft"] as const;
+export type IdentityProvider = (typeof IDENTITY_PROVIDERS)[number];
+
+export interface User {
+  id: string;
+  email: string | null;
+  name: string | null;
+}
+
+export interface Category {
+  id: string;
+  name: string;
+  color: string;
+  /** Monthly budget limit in cents, or null when no budget is set. */
+  monthlyLimitCents: number | null;
+}
+
+export interface ReceiptItem {
+  id: string;
+  description: string;
+  quantity: number | null;
+  amountCents: number;
+}
+
+export interface ReceiptSummary {
+  id: string;
+  status: ReceiptStatus;
+  merchant: string | null;
+  purchaseDate: string | null; // YYYY-MM-DD
+  totalCents: number | null;
+  currency: string;
+  categoryId: string | null;
+  createdAt: string; // ISO timestamp
+}
+
+export interface Receipt extends ReceiptSummary {
+  taxCents: number | null;
+  notes: string | null;
+  error: string | null;
+  items: ReceiptItem[];
+  /** Short-lived signed URL for viewing the image. */
+  imageUrl: string | null;
+}
+
+export interface ReceiptUpdate {
+  merchant?: string | null;
+  purchaseDate?: string | null;
+  totalCents?: number | null;
+  taxCents?: number | null;
+  currency?: string;
+  categoryId?: string | null;
+  notes?: string | null;
+  items?: Array<Omit<ReceiptItem, "id">>;
+}
+
+export interface UploadTicket {
+  receiptId: string;
+  /** Presigned POST: send a multipart form with `fields`, then the file as `file`. */
+  url: string;
+  fields: Record<string, string>;
+  maxBytes: number;
+}
+
+export interface CategorySpend {
+  categoryId: string | null;
+  name: string;
+  color: string;
+  spentCents: number;
+  monthlyLimitCents: number | null;
+}
+
+export interface MonthSummary {
+  month: string; // YYYY-MM
+  totalSpentCents: number;
+  categories: CategorySpend[];
+}
+
+export interface ApiError {
+  error: string;
+  message: string;
+}
+
+export const ALLOWED_UPLOAD_TYPES = ["image/jpeg", "image/png", "image/webp"] as const;
+export type UploadContentType = (typeof ALLOWED_UPLOAD_TYPES)[number];
+/** Bedrock's per-image limit is 3.75 MB; the browser shrinks images well below this. */
+export const MAX_UPLOAD_BYTES = 3_500_000;
