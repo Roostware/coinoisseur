@@ -63,6 +63,39 @@ export const LockIcon = (p: P) => (
   </Icon>
 );
 
+export const ShieldIcon = (p: P) => (
+  <Icon {...p}>
+    <path d="M12 3.5 5 6v5.5c0 4.2 2.8 7.4 7 9 4.2-1.6 7-4.8 7-9V6l-7-2.5Z" />
+    <path d="m9.2 12 2 2 3.6-4" />
+  </Icon>
+);
+
+export const KeyIcon = (p: P) => (
+  <Icon {...p}>
+    <circle cx="8" cy="15" r="3.5" />
+    <path d="m10.5 12.5 8-8M15.5 7.5l2.5 2.5M13 10l2 2" />
+  </Icon>
+);
+
+export const CloudIcon = (p: P) => (
+  <Icon {...p}>
+    <path d="M7 18a4 4 0 0 1-.6-7.96A5.5 5.5 0 0 1 17 8.5a4.75 4.75 0 0 1 .5 9.5H7Z" />
+  </Icon>
+);
+
+export const ChevronDownIcon = (p: P) => (
+  <Icon {...p}>
+    <path d="m6 9.5 6 6 6-6" />
+  </Icon>
+);
+
+export const CalendarIcon = (p: P) => (
+  <Icon {...p}>
+    <rect x="4" y="5.5" width="16" height="14.5" rx="2" />
+    <path d="M4 10h16M8.5 3.5v4M15.5 3.5v4" />
+  </Icon>
+);
+
 /** Brand mark: a gold coin with a small danger-red accent. */
 export function Logo({ size = 28 }: { size?: number }) {
   return (

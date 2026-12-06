@@ -1,73 +1,61 @@
 import Link from "next/link";
-import { Suspense, type CSSProperties, type ReactNode } from "react";
+import { Suspense, type CSSProperties } from "react";
 import { AuthError, AuthLinks } from "@/components/landing/AuthLinks";
-import { GaugeIcon, LockIcon, Logo, ScanIcon, TagIcon } from "@/components/landing/Icons";
+import { Faq } from "@/components/landing/Faq";
+import { Features } from "@/components/landing/Features";
+import { HowItWorks } from "@/components/landing/HowItWorks";
+import { CheckIcon, LockIcon, Logo } from "@/components/landing/Icons";
 import { Preview } from "@/components/landing/Preview";
+import { Trust } from "@/components/landing/Trust";
 
-const FEATURES: Array<{ icon: ReactNode; title: string; body: string }> = [
-  {
-    icon: <ScanIcon size={18} />,
-    title: "Reads every receipt",
-    body: "Upload a photo and Coinoisseur pulls out the merchant, date, line items and total. Correct anything it misses.",
-  },
-  {
-    icon: <TagIcon size={18} />,
-    title: "Files it for you",
-    body: "Each receipt lands in a category, so groceries, dining and the rest add up on their own.",
-  },
-  {
-    icon: <GaugeIcon size={18} />,
-    title: "Keeps you on budget",
-    body: "Set a monthly limit per category and watch the meter fill as the month goes on.",
-  },
-];
-
-const STEPS = [
-  { title: "Snap", body: "Take a photo of the receipt, or upload one you already have." },
-  { title: "Confirm", body: "Check what we read and fix anything that looks off." },
-  { title: "Follow", body: "See the month take shape against the budgets you set." },
-];
+const PROOF = ["Reads the merchant, date, items and total", "Sorts every receipt into a category", "Lets you fix anything it misses"];
 
 export default function Home() {
   return (
     <div className="mg-page flex min-h-screen flex-1 flex-col">
-      {/* Nav */}
-      <header className="mx-auto flex h-[72px] w-full max-w-[1120px] items-center justify-between px-6 sm:px-8">
-        <Link href="/" className="mg-focus rounded-mg-sm" aria-label="Coinoisseur home">
-          <Logo />
-        </Link>
-        <Suspense fallback={<div className="h-11" />}>
-          <AuthLinks variant="nav" />
-        </Suspense>
+      {/* Nav: sticky, and picks up a surface and hairline once the page scrolls */}
+      <header className="mg-nav">
+        <div className="mx-auto flex h-[72px] w-full max-w-[1120px] items-center justify-between px-6 sm:px-8">
+          <Link href="/" className="mg-focus rounded-mg-sm" aria-label="Coinoisseur home">
+            <Logo />
+          </Link>
+          <Suspense fallback={<div className="h-11" />}>
+            <AuthLinks variant="nav" />
+          </Suspense>
+        </div>
       </header>
 
       <main className="flex-1">
         {/* Hero */}
-        <section className="mx-auto grid w-full max-w-[1120px] items-center gap-16 px-6 pb-24 pt-10 sm:px-8 lg:grid-cols-[1fr_minmax(0,540px)] lg:gap-12 lg:pb-32 lg:pt-16">
+        <section className="mg-glow mx-auto grid w-full max-w-[1120px] items-center gap-16 px-6 pb-24 pt-10 sm:px-8 lg:grid-cols-[1fr_minmax(0,540px)] lg:gap-12 lg:pb-32 lg:pt-16">
           <div>
             <Suspense fallback={null}>
               <AuthError />
             </Suspense>
-            <p
-              className="mg-rise inline-flex items-center gap-2 rounded-mg-sm border border-mg-border-strong px-3 py-1 text-xs leading-[18px] text-mg-ink-2"
-            >
-              <span className="size-1.5 rounded-full bg-mg-gold" aria-hidden="true" />
-              Receipts to budgets
-            </p>
-            <h1
-              className="mg-rise mt-5 text-[40px] font-semibold leading-[48px] tracking-[-0.02em] sm:text-[56px] sm:leading-[64px]"
-              style={{ "--mg-delay": "80ms" } as CSSProperties}
-            >
-              Know where every dollar went
+            <h1 className="mg-rise text-[40px] font-semibold leading-[48px] tracking-[-0.02em] sm:text-[56px] sm:leading-[64px]">
+              Your receipts, already budgeted
             </h1>
             <p
               className="mg-rise mt-5 max-w-[480px] text-base leading-7 text-mg-ink-2"
-              style={{ "--mg-delay": "160ms" } as CSSProperties}
+              style={{ "--mg-delay": "100ms" } as CSSProperties}
             >
-              Snap your receipts and Coinoisseur turns them into a budget you can actually follow. No spreadsheets, no
-              manual entry, no guessing at the end of the month.
+              Stop typing in receipts. Snap a photo and Coinoisseur reads it, files it under a category and shows where
+              you stand against your monthly budgets.
             </p>
-            <div className="mg-rise mt-8" style={{ "--mg-delay": "240ms" } as CSSProperties}>
+            <ul
+              className="mg-rise mt-6 space-y-2.5"
+              style={{ "--mg-delay": "180ms" } as CSSProperties}
+            >
+              {PROOF.map((p) => (
+                <li key={p} className="flex items-center gap-3 text-sm leading-5 text-mg-ink-2">
+                  <span className="grid size-4 shrink-0 place-items-center rounded-full bg-mg-gold text-mg-on-gold">
+                    <CheckIcon size={11} />
+                  </span>
+                  {p}
+                </li>
+              ))}
+            </ul>
+            <div className="mg-rise mt-8" style={{ "--mg-delay": "260ms" } as CSSProperties}>
               <Suspense
                 fallback={
                   <div className="flex flex-col gap-3 sm:flex-row" aria-hidden="true">
@@ -79,7 +67,7 @@ export default function Home() {
               </Suspense>
               <p className="mt-4 flex items-center gap-2 text-[13px] leading-[18px] text-mg-muted">
                 <LockIcon size={14} />
-                Sign in with Google or email
+                Secure sign-in. Your receipts stay private.
               </p>
             </div>
           </div>
@@ -89,45 +77,10 @@ export default function Home() {
           </div>
         </section>
 
-        {/* Features */}
-        <section className="mx-auto w-full max-w-[1120px] px-6 py-12 sm:px-8" aria-labelledby="features-title">
-          <h2 id="features-title" className="text-2xl font-semibold leading-8 tracking-[-0.01em]">
-            Less typing, more clarity
-          </h2>
-          <p className="mt-2 max-w-[520px] text-sm leading-5 text-mg-muted">
-            Everything between the till and your budget happens for you.
-          </p>
-          <ul className="mt-8 grid gap-6 md:grid-cols-3">
-            {FEATURES.map((f) => (
-              <li key={f.title} className="rounded-mg-md border border-mg-border bg-mg-surface p-6 shadow-mg-card">
-                <span className="grid size-9 place-items-center rounded-mg-sm border border-mg-gold/25 bg-mg-wash text-mg-gold">
-                  {f.icon}
-                </span>
-                <h3 className="mt-5 text-base font-semibold leading-6">{f.title}</h3>
-                <p className="mt-2 text-sm leading-5 text-mg-ink-2">{f.body}</p>
-              </li>
-            ))}
-          </ul>
-        </section>
-
-        {/* How it works */}
-        <section className="mx-auto w-full max-w-[1120px] px-6 py-16 sm:px-8" aria-labelledby="how-title">
-          <h2 id="how-title" className="text-2xl font-semibold leading-8 tracking-[-0.01em]">
-            From the till to the dashboard in three steps
-          </h2>
-          <ol className="mt-8 grid gap-8 md:grid-cols-3">
-            {STEPS.map((s, i) => (
-              <li key={s.title} className="relative border-t border-mg-border-strong pt-6">
-                <span className="absolute -top-px left-0 h-px w-12 bg-mg-gold" aria-hidden="true" />
-                <p className="text-xs font-medium uppercase leading-4 tracking-[0.06em] text-mg-label">
-                  Step {i + 1}
-                </p>
-                <h3 className="mt-2 text-[28px] font-semibold leading-9 tracking-[-0.01em]">{s.title}</h3>
-                <p className="mt-2 max-w-[300px] text-sm leading-5 text-mg-ink-2">{s.body}</p>
-              </li>
-            ))}
-          </ol>
-        </section>
+        <Features />
+        <HowItWorks />
+        <Trust />
+        <Faq />
 
         {/* Final call to action. The sign-in options live on the hosted login page, one click away. */}
         <section
