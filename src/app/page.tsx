@@ -2,9 +2,9 @@ import Link from "next/link";
 import { Suspense, type CSSProperties } from "react";
 import { AuthError, AuthLinks } from "@/components/landing/AuthLinks";
 import { Coin, Sparkle } from "@/components/landing/Coin";
-import { CoinBelt } from "@/components/landing/CoinBelt";
 import { Faq } from "@/components/landing/Faq";
 import { Features } from "@/components/landing/Features";
+import { HeroStage } from "@/components/landing/HeroStage";
 import { HowItWorks } from "@/components/landing/HowItWorks";
 import { CheckIcon, LockIcon, Logo } from "@/components/landing/Icons";
 import { Preview } from "@/components/landing/Preview";
@@ -21,7 +21,7 @@ export default function Home() {
       <StickyNav>
         <div className="mx-auto flex h-[72px] w-full max-w-[1120px] items-center justify-between px-6 sm:px-8">
           <Link href="/" className="mg-focus rounded-mg-sm" aria-label="Coinoisseur home">
-            <Logo height={46} alt="" />
+            <Logo height={46} alt="" priority />
           </Link>
           <Suspense fallback={<div className="h-11" />}>
             <AuthLinks variant="nav" />
@@ -73,12 +73,10 @@ export default function Home() {
             </div>
           </div>
 
-          <Scene pause className="mg-rise pb-12 sm:pr-6 lg:pr-8" style={{ "--mg-delay": "320ms" } as CSSProperties}>
+          <HeroStage className="mg-rise pb-12 sm:pr-6 lg:pr-8" style={{ "--mg-delay": "320ms" } as CSSProperties}>
             <Preview />
-          </Scene>
+          </HeroStage>
         </section>
-
-        <CoinBelt />
 
         <Features />
         <HowItWorks />

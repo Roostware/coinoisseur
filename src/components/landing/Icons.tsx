@@ -90,6 +90,13 @@ export const ChevronDownIcon = (p: P) => (
   </Icon>
 );
 
+export const ReplayIcon = (p: P) => (
+  <Icon {...p}>
+    <path d="M4.5 12a7.5 7.5 0 1 0 2.4-5.5" />
+    <path d="M4.5 4.5V8H8" />
+  </Icon>
+);
+
 export const CalendarIcon = (p: P) => (
   <Icon {...p}>
     <rect x="4" y="5.5" width="16" height="14.5" rx="2" />
@@ -102,6 +109,8 @@ export const CalendarIcon = (p: P) => (
  * Coinoisseur). It is 274x72, so width follows from the height you ask for. Pass alt="" when the
  * logo sits inside a link that already has an accessible name.
  */
-export function Logo({ height = 40, alt = "Coinoisseur" }: { height?: number; alt?: string }) {
-  return <Image src="/coinoisseur.svg" alt={alt} width={Math.round((height * 274) / 72)} height={height} unoptimized />;
+export function Logo({ height = 40, alt = "Coinoisseur", priority = false }: { height?: number; alt?: string; priority?: boolean }) {
+  return (
+    <Image src="/coinoisseur.svg" alt={alt} width={Math.round((height * 274) / 72)} height={height} priority={priority} unoptimized />
+  );
 }

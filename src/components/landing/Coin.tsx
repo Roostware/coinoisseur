@@ -28,19 +28,6 @@ export function Coin({ size = 128 }: { size?: number }) {
   );
 }
 
-/** Small flat coin, used on the belt under the hero. */
-export function MiniCoin({ size = 24 }: { size?: number }) {
-  return (
-    <span
-      className="grid place-items-center rounded-full bg-mg-gold text-mg-on-gold"
-      style={{ width: size, height: size }}
-      aria-hidden="true"
-    >
-      <CoinMark className="w-[62%]" />
-    </span>
-  );
-}
-
 /** A four-point sparkle, for a little twinkle near the coin. */
 export function Sparkle({ className = "", style }: { className?: string; style?: CSSProperties }) {
   return (
