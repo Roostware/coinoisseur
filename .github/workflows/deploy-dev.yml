@@ -1,0 +1,82 @@
+name: Deploy dev
+
+# Deploys the main branch to the dev stack in AWS. There is no automatic prod deploy.
+# AWS access is by GitHub OIDC: no stored keys. The role is created by
+# `npm run cdk -- deploy -c component=github-oidc` (see README, "CI/CD").
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+# One deploy at a time; a newer push waits for the running one instead of cancelling it mid-deploy.
+concurrency:
+  group: deploy-dev
+  cancel-in-progress: false
+
+env:
+  AWS_REGION: us-east-1
+
+jobs:
+  checks:
+    uses: ./.github/workflows/ci.yml
+    permissions:
+      contents: read
+
+  deploy:
+    name: Deploy to dev
+    needs: checks
+    if: github.repository == 'Roostware/coinoisseur'
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    permissions:
+      id-token: write # to request the OIDC token for AWS
+      contents: read
+    steps:
+      - name: Require the deploy role variable
+        env:
+          ROLE_ARN: ${{ vars.AWS_DEPLOY_ROLE_ARN }}
+        run: |
+          if [ -z "$ROLE_ARN" ]; then
+            echo "::error::Repository variable AWS_DEPLOY_ROLE_ARN is not set. See README, section CI/CD."
+            exit 1
+          fi
+
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+
+      - run: npm ci
+
+      - name: Build the static site
+        run: npm run build
+
+      - uses: aws-actions/configure-aws-credentials@v4
+        with:
+          role-to-assume: ${{ vars.AWS_DEPLOY_ROLE_ARN }}
+          role-session-name: github-deploy-dev-${{ github.run_id }}
+          aws-region: ${{ env.AWS_REGION }}
+
+      - name: Deploy the dev stack
+        run: npm run cdk -- deploy Coinoisseur-dev -c stage=dev --require-approval never --outputs-file cdk-outputs-dev.json
+
+      # Idempotent: applies new migrations and re-applies the least-privilege database grants.
+      - name: Apply database migrations
+        run: npm run migrate -- --stage dev
+
+      - name: Smoke test
+        run: |
+          APP_URL=$(node -e "console.log(require('./infra/cdk-outputs-dev.json')['Coinoisseur-dev'].AppUrl)")
+          echo "Testing $APP_URL"
+          curl -fsS -o /dev/null "$APP_URL/"
+          status=$(curl -s -o /dev/null -w '%{http_code}' "$APP_URL/auth/me")
+          if [ "$status" != "401" ]; then
+            echo "::error::Expected 401 from /auth/me without a session, got $status"
+            exit 1
+          fi
+          echo "Deployed: $APP_URL" >> "$GITHUB_STEP_SUMMARY"

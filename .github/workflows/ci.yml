@@ -1,0 +1,42 @@
+name: CI
+
+# Runs on every pull request, and is reused by the deploy workflow so a push to main is
+# checked before anything is deployed. Needs no AWS access.
+on:
+  pull_request:
+  workflow_call:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  checks:
+    name: Lint, typecheck, test, build, synth
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+
+      - run: npm ci
+
+      - run: npm run lint
+      - run: npm run typecheck
+      - run: npm test
+
+      # The static export; CDK uploads it, so synth needs it to exist.
+      - run: npm run build
+
+      # Catches template errors for both stages without touching AWS.
+      - name: Synthesize dev and prod stacks
+        run: |
+          npm run cdk -- synth -c stage=dev --quiet
+          npm run cdk -- synth -c stage=prod --quiet
