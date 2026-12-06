@@ -1,7 +1,7 @@
 import { readdirSync, readFileSync } from "node:fs";
 import path from "node:path";
 import { describe, expect, it } from "vitest";
-import { monthRange } from "../src/data/repo";
+import { DEFAULT_CATEGORIES, defaultCategoryId, monthRange } from "../src/data/repo";
 import { clearCookie, parseCookies, serializeCookie } from "../src/lib/cookies";
 import { pkceChallenge } from "../src/lib/crypto";
 import { parseReceiptImageKey, receiptImageKey } from "../src/receipts/keys";
@@ -35,6 +35,16 @@ describe("receipt keys", () => {
     expect(parseReceiptImageKey(key)).toEqual({ userId: USER, receiptId: RECEIPT });
     expect(parseReceiptImageKey(`receipts/${USER}/../${RECEIPT}.png`)).toBeNull();
     expect(() => receiptImageKey("../evil", RECEIPT, "image/png")).toThrow();
+  });
+});
+
+describe("default categories", () => {
+  it("get stable, distinct, UUID-shaped ids per user so concurrent seeding cannot duplicate them", () => {
+    const ids = DEFAULT_CATEGORIES.map((c) => defaultCategoryId("user-a", c.name));
+    expect(new Set(ids).size).toBe(DEFAULT_CATEGORIES.length);
+    expect(ids).toEqual(DEFAULT_CATEGORIES.map((c) => defaultCategoryId("user-a", c.name)));
+    for (const id of ids) expect(id).toMatch(/^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-a[0-9a-f]{3}-[0-9a-f]{12}$/);
+    expect(defaultCategoryId("user-b", "Groceries")).not.toBe(defaultCategoryId("user-a", "Groceries"));
   });
 });
 

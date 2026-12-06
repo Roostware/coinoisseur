@@ -1,3 +1,4 @@
+import { createHash } from "node:crypto";
 import type {
   Category,
   CategorySpend,
@@ -27,6 +28,13 @@ export const DEFAULT_CATEGORIES: Array<{ name: string; color: string }> = [
   { name: "Entertainment", color: "#db2777" },
   { name: "Other", color: "#64748b" },
 ];
+
+/** Stable UUID for a user's default category, so concurrent seeding cannot create duplicates. */
+export function defaultCategoryId(userId: string, name: string): string {
+  const h = createHash("sha256").update(`default-category:${userId}:${name}`).digest("hex");
+  // Shape it like a version-4 UUID (version and variant bits set).
+  return `${h.slice(0, 8)}-${h.slice(8, 12)}-4${h.slice(13, 16)}-a${h.slice(17, 20)}-${h.slice(20, 32)}`;
+}
 
 interface CategoryRow {
   id: string;
@@ -115,13 +123,16 @@ export class Repo {
       [userId],
     );
     if (rows.length === 0) {
+      // The dashboard fires several requests at once on a first visit, so this can run
+      // concurrently. Fixed ids plus ON CONFLICT make the second run a no-op instead of
+      // inserting a duplicate set of categories.
       await this.db.tx(async (q) => {
         for (const c of DEFAULT_CATEGORIES) {
-          await q.query(`INSERT INTO categories (user_id, name, color) VALUES ($1, $2, $3)`, [
-            userId,
-            c.name,
-            c.color,
-          ]);
+          await q.query(
+            `INSERT INTO categories (user_id, id, name, color) VALUES ($1, $2, $3, $4)
+             ON CONFLICT (user_id, id) DO NOTHING`,
+            [userId, defaultCategoryId(userId, c.name), c.name, c.color],
+          );
         }
       });
       rows = await this.db.query<CategoryRow>(
