@@ -2,16 +2,26 @@
   "name": "coinoisseur",
   "version": "0.1.0",
   "private": true,
+  "workspaces": [
+    "backend",
+    "infra"
+  ],
   "scripts": {
     "dev": "next dev",
     "build": "next build",
     "start": "next start",
-    "lint": "eslint"
+    "lint": "eslint",
+    "test": "npm run test --workspace backend && npm run test --workspace infra",
+    "typecheck": "tsc --noEmit && npm run typecheck --workspace backend && npm run typecheck --workspace infra",
+    "migrate": "npm run migrate --workspace backend --",
+    "cdk": "npm run cdk --workspace infra --",
+    "deploy": "npm run build && npm run cdk --workspace infra -- deploy"
   },
   "dependencies": {
     "next": "16.5.0",
     "react": "19.3.1",
-    "react-dom": "19.3.1"
+    "react-dom": "19.3.1",
+    "swr": "^2.5.1"
   },
   "devDependencies": {
     "@tailwindcss/turbopack": "4.3.3",
