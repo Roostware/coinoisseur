@@ -1,26 +1,127 @@
+import type { ReactNode } from "react";
 import { ChevronDownIcon } from "./Icons";
 
-/** Native disclosure elements: keyboard and screen reader friendly with no client JavaScript. */
-const QUESTIONS = [
+/**
+ * Native disclosure elements: keyboard and screen reader friendly with no client JavaScript.
+ * Every answer here describes what the app actually does today (checked against the backend),
+ * including the limits, so keep them in step with the code.
+ */
+const QUESTIONS: Array<{ q: string; a: ReactNode }> = [
   {
-    q: "What if it gets a receipt wrong?",
-    a: "Open it and fix the store, date, items or total. If a scan fails outright, you can type the whole thing in yourself.",
+    q: "How does it read my receipts?",
+    a: (
+      <>
+        <p>
+          When you upload a photo, an AI model on Amazon Bedrock reads it. It picks out the store, the date, the
+          currency, each line item, the tax and the total, and suggests which of your categories the purchase belongs
+          in.
+        </p>
+        <p>
+          It happens in the background, so you can upload a receipt and carry on. The receipt switches to Ready when
+          it’s done, and you can open it to check the result.
+        </p>
+      </>
+    ),
   },
   {
-    q: "What should I photograph?",
-    a: "Printed receipts, laid flat, in decent light, with the whole slip in the frame. Big phone photos are fine. We shrink them before they upload.",
+    q: "How accurate is it?",
+    a: (
+      <>
+        <p>
+          Very good on clear, printed receipts, but not perfect. Faded thermal paper, crumpled slips and handwriting are
+          harder, and it will sometimes get a line wrong or file something in the wrong category.
+        </p>
+        <p>
+          That’s why everything is editable. You can change the store, date, any line item, the tax, the total and the
+          category. If a scan fails outright, you can fill the receipt in by hand. And if you upload something that
+          isn’t a receipt, it’ll tell you.
+        </p>
+      </>
+    ),
   },
   {
-    q: "How long does it take?",
-    a: "Not long, and you don't have to sit there. Upload it and move on. It flips to Ready when it's done.",
+    q: "What kind of photo works best?",
+    a: (
+      <>
+        <p>
+          Lay the receipt flat in decent light and get the whole slip in the frame. On a phone, the upload button opens
+          your camera straight away. JPEG, PNG and WebP photos all work.
+        </p>
+        <p>
+          Big photos are shrunk in your browser before they upload, so you won’t run into file size limits. You upload
+          one receipt at a time.
+        </p>
+      </>
+    ),
   },
   {
-    q: "Who can see my receipts?",
-    a: "Only you. Your data is kept separate from everyone else's, the photos are private, and signing out ends your session immediately.",
+    q: "Who can see my receipts, and can I delete them?",
+    a: (
+      <>
+        <p>
+          Only you. Everything you upload is tied to your account, receipt photos sit in private storage, and the only
+          way to view one is a short-lived link created for you when you open it. There’s no sharing feature, and
+          nothing is public.
+        </p>
+        <p>
+          Delete a receipt and its photo goes with it. Photos are kept until you delete them.
+        </p>
+      </>
+    ),
   },
   {
-    q: "Is there a limit on scans?",
-    a: "Yes, a daily one, set well above what most people need. It stops our costs from running away.",
+    q: "How do budgets work?",
+    a: (
+      <>
+        <p>
+          Set a monthly limit on any category, or leave it blank for no limit. Each category shows a bar that fills as
+          you spend, so you can see at a glance how close you are.
+        </p>
+        <p>
+          Spending counts toward the month printed on the receipt, not the day you uploaded it. Scanning last month’s
+          receipts today puts them in last month, where they belong.
+        </p>
+      </>
+    ),
+  },
+  {
+    q: "Can I use my own categories?",
+    a: (
+      <p>
+        Yes. You start with a set of everyday ones: Groceries, Dining, Transport, Shopping, Household, Health,
+        Entertainment and Other. Add your own, or delete any you don’t use. If you delete one, its receipts aren’t
+        lost. They just become uncategorized.
+      </p>
+    ),
+  },
+  {
+    q: "Does it work with other currencies?",
+    a: (
+      <p>
+        It reads the currency printed on each receipt and shows it correctly. But monthly totals and budgets add
+        amounts together without converting between currencies, so it works best if you mostly spend in one currency.
+        A receipt in euros and one in dollars will be added together as if they were the same.
+      </p>
+    ),
+  },
+  {
+    q: "Does it connect to my bank?",
+    a: (
+      <p>
+        No, and that’s on purpose. Coinoisseur only knows about the receipts you give it, so there are no bank logins,
+        no linked accounts and nothing to revoke. The trade-off is that spending only shows up if you scan the receipt
+        for it.
+      </p>
+    ),
+  },
+  {
+    q: "Is there a limit on how many receipts I can scan?",
+    a: (
+      <p>
+        Yes, 50 a day per account. That’s well beyond what most people need, and it keeps the cost of reading receipts
+        from getting out of hand. The count resets each day.
+      </p>
+    ),
   },
 ];
 
@@ -30,10 +131,10 @@ export function Faq() {
       <div className="grid gap-8 lg:grid-cols-[1fr_2fr] lg:gap-12">
         <div>
           <h2 id="faq-title" className="text-2xl font-semibold leading-8 tracking-[-0.01em]">
-            Common questions
+            Good to know
           </h2>
           <p className="mt-2 max-w-[320px] text-sm leading-5 text-mg-muted">
-            Short answers, no fine print.
+            The honest answers, including where it has limits.
           </p>
         </div>
         <div className="mg-faq divide-y divide-mg-border rounded-mg-md border border-mg-border bg-mg-surface shadow-mg-card">
@@ -45,7 +146,7 @@ export function Faq() {
                   <ChevronDownIcon size={18} />
                 </span>
               </summary>
-              <p className="max-w-[560px] pb-5 text-sm leading-5 text-mg-ink-2">{item.a}</p>
+              <div className="max-w-[580px] space-y-3 pb-6 text-sm leading-6 text-mg-ink-2">{item.a}</div>
             </details>
           ))}
         </div>

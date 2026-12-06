@@ -49,18 +49,18 @@ export function Features() {
   return (
     <section className="mx-auto w-full max-w-[1120px] px-6 py-12 sm:px-8" aria-labelledby="features-title">
       <h2 id="features-title" className="text-2xl font-semibold leading-8 tracking-[-0.01em]">
-        What it actually does
+        Budgeting that does the boring part
       </h2>
       <p className="mt-2 max-w-[520px] text-sm leading-5 text-mg-muted">
-        No bank logins and no spreadsheet. Just the receipts you already have.
+        You take the photo. Coinoisseur handles the reading, the sorting and the adding up.
       </p>
 
       <ul className="mt-8 grid gap-6 lg:grid-cols-6">
         <FeatureCard
           className="lg:col-span-4"
           icon={<ScanIcon size={18} />}
-          title="It reads the receipt"
-          body="Upload a photo and it picks out the store, the date, each line item and the total. If it gets something wrong, edit it right there."
+          title="Reads it for you"
+          body="Snap a receipt and the store, date, items and total fill themselves in. If it misreads something, tap the line and fix it."
         >
           <div className="rounded-mg-sm bg-mg-bg p-4">
             <div className="flex items-center justify-between text-[13px] leading-[18px] text-mg-ink-2">
@@ -74,18 +74,18 @@ export function Features() {
             {/* A line the reader got wrong, mid-correction */}
             <div className="mt-3 flex items-center gap-3">
               <span className="flex h-11 flex-1 items-center rounded-mg-sm border border-mg-ring bg-mg-wash px-3 text-[13px] leading-[18px] text-mg-ink">
-                Oat milk x3
+                Oat milk
                 <span className="mg-caret ml-0.5 h-4 w-px bg-mg-gold" />
               </span>
               <span className="flex h-11 w-24 items-center justify-end rounded-mg-sm border border-mg-control px-3 text-[13px] tabular-nums leading-[18px] text-mg-ink">
-                $14.70
+                $4.90
               </span>
             </div>
             <p className="mt-3 flex items-center gap-2 text-xs leading-[18px] text-mg-muted">
               <span className="grid size-3.5 place-items-center rounded-full bg-mg-gold text-mg-on-gold">
                 <CheckIcon size={10} />
               </span>
-              Fixed: it said x2. The total is now $28.40.
+              Tap any line to edit it
             </p>
           </div>
         </FeatureCard>
@@ -93,8 +93,8 @@ export function Features() {
         <FeatureCard
           className="lg:col-span-2"
           icon={<TagIcon size={18} />}
-          title="It sorts it for you"
-          body="Every receipt goes into a category, so the grocery runs and the takeout nights add up without you doing anything."
+          title="Sorts it for you"
+          body="Each receipt lands in a category on its own, so your grocery runs and takeout nights add up without any effort."
         >
           <ul className="space-y-2.5">
             {FILED.map((f, i) => (
@@ -119,8 +119,8 @@ export function Features() {
         <FeatureCard
           className="lg:col-span-3"
           icon={<GaugeIcon size={18} />}
-          title="It tells you when you're close"
-          body="Give a category a monthly limit and the bar fills as you spend. Go over and you'll see it."
+          title="Keeps you honest"
+          body="Put a monthly limit on any category and watch the bar fill as you spend. Go over, and you'll know."
         >
           <ul className="space-y-4">
             <li>
@@ -162,8 +162,8 @@ export function Features() {
         <FeatureCard
           className="lg:col-span-3"
           icon={<CalendarIcon size={18} />}
-          title="It shows you the month"
-          body="A calendar of your spending days and a split by category. Handy for spotting the week you ordered out five times."
+          title="Shows the full picture"
+          body="See your total, where it went, and which days you spent the most. Handy for spotting the week you ordered out five times."
         >
           <div className="flex items-end justify-between gap-4">
             <div
