@@ -29,11 +29,13 @@ jobs:
       - run: npm ci
 
       - run: npm run lint
+
+      # The static export. CDK uploads it, so synth needs it to exist, and Next generates
+      # types here (such as LayoutProps) that the typecheck below depends on.
+      - run: npm run build
+
       - run: npm run typecheck
       - run: npm test
-
-      # The static export; CDK uploads it, so synth needs it to exist.
-      - run: npm run build
 
       # Catches template errors for both stages without touching AWS.
       - name: Synthesize dev and prod stacks
