@@ -17,7 +17,16 @@ export interface StageConfig {
      * Microsoft via OIDC. Cognito rejects Microsoft's multi-tenant "common" issuer, so this is
      * either "consumers" (personal Outlook/Hotmail/Live accounts) or one Entra tenant ID.
      */
-    microsoft?: { clientId: string; tenant: "consumers" | string };
+    microsoft?: {
+      clientId: string;
+      tenant: "consumers" | string;
+      /**
+       * Link Microsoft sign-ins to an existing account with the same email. Microsoft sends no
+       * email_verified flag and advises against trusting its `email` claim for identity, so this
+       * is off by default: Microsoft sign-ins then get their own account.
+       */
+      trustEmailForLinking?: boolean;
+    };
   };
   /** Name of the Secrets Manager secret holding googleClientSecret, applePrivateKey, microsoftClientSecret. */
   idpSecretName: string;

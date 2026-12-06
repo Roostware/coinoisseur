@@ -79,6 +79,23 @@ describe("CoinoisseurStack", () => {
     });
   });
 
+  it("attaches the account-linking pre sign-up trigger with scoped permissions", () => {
+    template.hasResourceProperties("AWS::Cognito::UserPool", {
+      LambdaConfig: { PreSignUp: Match.anyValue() },
+    });
+    const linkingPolicies = Object.values(template.findResources("AWS::IAM::Policy"))
+      .map((p) => JSON.stringify(p))
+      .filter((p) => p.includes("cognito-idp:AdminLinkProviderForUser"));
+    expect(linkingPolicies).toHaveLength(1);
+    expect(linkingPolicies[0]).toContain("cognito-idp:ListUsers");
+    // Scoped to this user pool's ARN, not "*".
+    expect(linkingPolicies[0]).toMatch(/"Resource":\{"Fn::GetAtt":\["UserPool[A-Za-z0-9]*","Arn"\]\}/);
+    // Microsoft is not trusted for linking unless explicitly enabled.
+    template.hasResourceProperties("AWS::Lambda::Function", {
+      Environment: { Variables: Match.objectLike({ TRUSTED_EMAIL_PROVIDERS: "" }) },
+    });
+  });
+
   it("creates the DSQL cluster and the dead-letter queue alarm", () => {
     template.resourceCountIs("AWS::DSQL::Cluster", 1);
     template.hasResourceProperties("AWS::CloudWatch::Alarm", { AlarmDescription: Match.stringLikeRegexp("all retries") });

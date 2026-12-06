@@ -110,6 +110,27 @@ describe("sign-in flow", () => {
     expect(ctx.kv.sessions.size).toBe(0);
   });
 
+  it("retries sign-in once when Cognito reports the just-linked account already exists", async () => {
+    const login = await ctx.request("/auth/login?provider=Google");
+    const state = new URL(login.headers.get("location")!).searchParams.get("state")!;
+    const linkedError = (s: string) =>
+      ctx.request(
+        `/auth/callback?error=invalid_request&error_description=${encodeURIComponent(
+          "Already found an entry for username Google_123 ",
+        )}&state=${s}`,
+        { cookie: `${OAUTH_STATE_COOKIE}=${s}` },
+      );
+    const res = await linkedError(state);
+    expect(res.headers.get("location")).toBe("/auth/login?provider=Google&retry=1");
+
+    // The retry attempt is marked, so a second failure does not loop.
+    const retry = await ctx.request("/auth/login?provider=Google&retry=1");
+    const retryState = new URL(retry.headers.get("location")!).searchParams.get("state")!;
+    expect(ctx.kv.states.get(retryState)?.retried).toBe(true);
+    const second = await linkedError(retryState);
+    expect(second.headers.get("location")).toBe("/?authError=invalid_request");
+  });
+
   it("does not create a session when token verification fails", async () => {
     ctx.auth.verifyIdToken.mockRejectedValueOnce(new Error("bad nonce"));
     const login = await ctx.request("/auth/login");

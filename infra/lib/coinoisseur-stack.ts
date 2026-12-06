@@ -367,6 +367,45 @@ function handler(event) {
       removalPolicy: dataRemoval,
     });
     apiFn.addEnvironment("USER_POOL_ID", userPool.userPoolId);
+
+    // Pre sign-up trigger: links Google/Apple/Microsoft sign-ins to one account per verified email.
+    const preSignUpLogs = new logs.LogGroup(this, "PreSignUpLogs", {
+      retention: cfg.logRetentionDays as logs.RetentionDays,
+      removalPolicy: RemovalPolicy.DESTROY,
+    });
+    const preSignUpFn = new nodejs.NodejsFunction(this, "PreSignUpFunction", {
+      entry: path.join(BACKEND, "src", "handlers", "presignup.ts"),
+      depsLockFilePath: path.join(REPO_ROOT, "package-lock.json"),
+      runtime: lambda.Runtime.NODEJS_24_X,
+      architecture: lambda.Architecture.ARM_64,
+      memorySize: 256,
+      // Cognito waits at most 5 seconds for a trigger.
+      timeout: Duration.seconds(5),
+      logGroup: preSignUpLogs,
+      bundling: commonBundling,
+      environment: {
+        NODE_OPTIONS: "--enable-source-maps",
+        TRUSTED_EMAIL_PROVIDERS: cfg.identityProviders.microsoft?.trustEmailForLinking ? "Microsoft" : "",
+      },
+    });
+    userPool.addTrigger(cognito.UserPoolOperation.PRE_SIGN_UP, preSignUpFn);
+    // A separate policy (not the function's default policy) avoids a cycle:
+    // user pool -> trigger function, and this policy -> user pool ARN.
+    new iam.Policy(this, "PreSignUpPolicy", {
+      roles: [preSignUpFn.role!],
+      statements: [
+        new iam.PolicyStatement({
+          actions: [
+            "cognito-idp:ListUsers",
+            "cognito-idp:AdminCreateUser",
+            "cognito-idp:AdminSetUserPassword",
+            "cognito-idp:AdminDeleteUser",
+            "cognito-idp:AdminLinkProviderForUser",
+          ],
+          resources: [userPool.userPoolArn],
+        }),
+      ],
+    });
     apiFn.addToRolePolicy(
       new iam.PolicyStatement({ actions: ["cognito-idp:DescribeUserPoolClient"], resources: [userPool.userPoolArn] }),
     );

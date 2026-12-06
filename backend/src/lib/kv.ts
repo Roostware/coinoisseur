@@ -29,6 +29,10 @@ export interface OAuthStateRecord {
   redirectUri: string;
   /** Origin the user started from; they are sent back there after sign-in. */
   returnOrigin: string;
+  /** Identity provider requested, if any (used to retry once after account linking). */
+  provider?: string;
+  /** True when this attempt is already the automatic retry. */
+  retried?: boolean;
   expiresAt: number;
 }
 
@@ -91,6 +95,8 @@ export class DynamoKvStore implements KvStore {
       nonce: item.nonce,
       redirectUri: item.redirectUri,
       returnOrigin: item.returnOrigin,
+      provider: item.provider,
+      retried: item.retried,
       expiresAt: item.expiresAt,
     };
   }

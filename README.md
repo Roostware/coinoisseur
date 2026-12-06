@@ -24,6 +24,12 @@ monthly category budgets. Serverless on AWS, pay-per-use, no servers or VPC to m
   confidential client, then issues its own `__Host-session` cookie (HttpOnly, Secure,
   SameSite=Lax). Tokens never reach browser JavaScript; only a hash of the session token is
   stored. Writes require an `x-csrf: 1` header. Logging out deletes the session immediately.
+* **Account linking.** A Cognito pre sign-up trigger (`backend/src/auth/linking.ts`) links a
+  Google or Apple sign-in to the existing account with the same verified email (creating that
+  account if needed), so each person has one account however they sign in. Unconfirmed
+  sign-ups claiming the address are deleted rather than linked. Microsoft sign-ins are not
+  linked unless `trustEmailForLinking` is enabled, because Microsoft does not mark emails as
+  verified.
 * **Per-user data isolation** is enforced in `backend/src/data/repo.ts`: every query filters by
   the session's user id (Aurora DSQL has no row-level security). Every table's primary key
   starts with `user_id`.

@@ -158,6 +158,8 @@ export function createApp(deps: AppDeps) {
       nonce,
       redirectUri,
       returnOrigin,
+      ...(provider ? { provider } : {}),
+      ...(c.req.query("retry") === "1" ? { retried: true } : {}),
       expiresAt: nowSeconds() + OAUTH_STATE_TTL_SECONDS,
     });
 
@@ -184,13 +186,29 @@ export function createApp(deps: AppDeps) {
       c.header("set-cookie", clearCookie(OAUTH_STATE_COOKIE), { append: true });
       return c.redirect(`/?authError=${encodeURIComponent(reason)}`, 302);
     };
-    if (c.req.query("error")) return fail(c.req.query("error") ?? "denied");
-
     const code = c.req.query("code");
     const state = c.req.query("state");
     const cookieState = parseCookies(c.req.header("cookie"))[OAUTH_STATE_COOKIE];
-    if (!code || !state || !cookieState || !safeEqual(state, cookieState)) return fail("invalid_state");
-    const pending = await deps.kv.takeOAuthState(state);
+    const stateMatches = !!state && !!cookieState && safeEqual(state, cookieState);
+
+    const error = c.req.query("error");
+    if (error) {
+      // After the pre sign-up trigger links a new social identity to an existing account,
+      // Cognito can fail that first attempt with "Already found an entry for username ...".
+      // Signing in again succeeds, so retry once automatically with the same provider.
+      const pending = stateMatches ? await deps.kv.takeOAuthState(state!) : null;
+      const linked = /already found an entry for username/i.test(c.req.query("error_description") ?? "");
+      if (linked && pending?.provider && !pending.retried) {
+        const params = new URLSearchParams({ provider: pending.provider, retry: "1" });
+        if (pending.returnOrigin === cfg.localDevOrigin) params.set("local", "1");
+        c.header("set-cookie", clearCookie(OAUTH_STATE_COOKIE));
+        return c.redirect(`/auth/login?${params.toString()}`, 302);
+      }
+      return fail(error);
+    }
+
+    if (!code || !stateMatches) return fail("invalid_state");
+    const pending = await deps.kv.takeOAuthState(state!);
     if (!pending) return fail("expired");
 
     let identity;
