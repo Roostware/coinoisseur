@@ -1,15 +1,5 @@
 import type { CSSProperties } from "react";
-
-/** The brand coin's engraving: the same C-and-bar mark as the logo, on a 28-unit grid. */
-function Engraving() {
-  return (
-    <svg viewBox="0 0 28 28" fill="none" stroke="currentColor" strokeWidth={1.3} strokeLinecap="round" aria-hidden="true">
-      <circle cx="14" cy="14" r="9.5" strokeWidth={0.9} />
-      <path d="M18.5 10.5A6 6 0 1 0 18.5 17.5" />
-      <path d="M14 7.5v13" />
-    </svg>
-  );
-}
+import { CoinMark } from "./CoinMark";
 
 // Seven 1px layers stacked between the two faces give the coin a visible edge when it turns.
 const EDGE = [-3, -2, -1, 0, 1, 2, 3];
@@ -27,10 +17,10 @@ export function Coin({ size = 128 }: { size?: number }) {
             <span key={z} className="mg-coin-layer" style={{ transform: `translateZ(${z}px)` }} />
           ))}
           <span className="mg-coin-face mg-coin-front">
-            <Engraving />
+            <CoinMark />
           </span>
           <span className="mg-coin-face mg-coin-back">
-            <Engraving />
+            <CoinMark />
           </span>
         </div>
       </div>
@@ -46,10 +36,7 @@ export function MiniCoin({ size = 24 }: { size?: number }) {
       style={{ width: size, height: size }}
       aria-hidden="true"
     >
-      <svg viewBox="0 0 28 28" width={size * 0.7} height={size * 0.7} fill="none" stroke="currentColor" strokeWidth={2.4} strokeLinecap="round">
-        <path d="M18.5 10.5A6 6 0 1 0 18.5 17.5" />
-        <path d="M14 7.5v13" />
-      </svg>
+      <CoinMark className="w-[62%]" />
     </span>
   );
 }

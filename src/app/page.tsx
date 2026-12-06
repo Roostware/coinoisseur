@@ -21,7 +21,7 @@ export default function Home() {
       <StickyNav>
         <div className="mx-auto flex h-[72px] w-full max-w-[1120px] items-center justify-between px-6 sm:px-8">
           <Link href="/" className="mg-focus rounded-mg-sm" aria-label="Coinoisseur home">
-            <Logo />
+            <Logo height={46} alt="" />
           </Link>
           <Suspense fallback={<div className="h-11" />}>
             <AuthLinks variant="nav" />
@@ -123,7 +123,7 @@ export default function Home() {
 
       <footer className="border-t border-mg-border">
         <div className="mx-auto flex w-full max-w-[1120px] flex-col gap-2 px-6 py-8 text-xs leading-[18px] text-mg-muted sm:flex-row sm:items-center sm:justify-between sm:px-8">
-          <Logo size={20} />
+          <Logo height={32} />
           <p>© {new Date().getFullYear()} Roostware. All rights reserved.</p>
         </div>
       </footer>
