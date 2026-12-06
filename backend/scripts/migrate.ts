@@ -71,11 +71,27 @@ async function main() {
         if (!/already/i.test(String(err))) throw err;
       }
     }
-    await db.query(`GRANT USAGE ON SCHEMA public TO ${APP_DB_ROLE}`);
+    try {
+      await db.query(`GRANT USAGE ON SCHEMA public TO ${APP_DB_ROLE}`);
+    } catch (err) {
+      // DSQL treats `public` as a system schema (SQLSTATE 0A000); every role already has USAGE on it.
+      if ((err as { code?: string }).code !== "0A000") throw err;
+    }
     for (const table of APP_TABLES) {
       await db.query(`GRANT SELECT, INSERT, UPDATE, DELETE ON ${table} TO ${APP_DB_ROLE}`);
     }
-    console.log("Done.");
+
+    // Verify the app role can actually use what the API needs.
+    const [check] = await db.query<{ schema_usage: boolean; tables_ok: boolean }>(
+      `SELECT has_schema_privilege($1, 'public', 'USAGE') AS schema_usage,
+              bool_and(has_table_privilege($1, t, 'SELECT,INSERT,UPDATE,DELETE')) AS tables_ok
+       FROM unnest($2::text[]) AS t`,
+      [APP_DB_ROLE, [...APP_TABLES]],
+    );
+    if (!check?.schema_usage || !check.tables_ok) {
+      throw new Error(`${APP_DB_ROLE} is missing privileges: ${JSON.stringify(check)}`);
+    }
+    console.log(`Done. ${APP_DB_ROLE} has schema usage and table privileges.`);
   } finally {
     await db.close();
   }
