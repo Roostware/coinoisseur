@@ -1,6 +1,6 @@
 import type { CSSProperties, ReactNode } from "react";
-import { MiniCoin } from "./Coin";
 import { CheckIcon } from "./Icons";
+import { Scene } from "./Scene";
 
 /** Three steps, each with a small illustration drawn from the product's own marks. */
 
@@ -21,7 +21,7 @@ function SnapVisual() {
         <div className="h-1.5 w-full rounded-mg-xs bg-mg-track" />
         <div className="h-1.5 w-2/3 rounded-mg-xs bg-mg-track" />
         <div className="h-1.5 w-1/2 rounded-mg-xs bg-mg-ink-2/60" />
-        <span className="mg-snap-scan absolute inset-x-0 top-0 h-0.5 bg-mg-gold" />
+        <span className="mg-snap-scan absolute inset-0 border-b-2 border-mg-gold" />
       </div>
     </div>
   );
@@ -96,32 +96,33 @@ const STEPS: Array<{ title: string; body: string; visual: ReactNode }> = [
 
 export function HowItWorks() {
   return (
-    <section className="mx-auto w-full max-w-[1120px] px-6 py-16 sm:px-8" aria-labelledby="how-title">
+    <section
+      className="mg-defer mx-auto w-full max-w-[1120px] px-6 py-16 sm:px-8"
+      style={{ "--h": "640px" } as CSSProperties}
+      aria-labelledby="how-title"
+    >
       <h2 id="how-title" className="text-2xl font-semibold leading-8 tracking-[-0.01em]">
         How it works
       </h2>
-      <div className="relative mt-8">
-        {/* A coin rolls along the line as the section scrolls into view, leaving a gold trail. */}
-        <div className="pointer-events-none absolute inset-x-0 top-0 hidden h-6 md:block" aria-hidden="true">
-          <span className="absolute inset-x-0 top-1/2 h-px bg-mg-border-strong" />
-          <span className="mg-trail absolute left-0 top-1/2 h-px w-[calc(100%-12px)] bg-mg-gold" />
-          <span className="mg-roller">
-            <MiniCoin />
-          </span>
-        </div>
-        <ol className="grid gap-8 md:grid-cols-3">
-          {STEPS.map((s, i) => (
-            <li key={s.title} className="relative border-t border-mg-border-strong pt-6 md:border-t-0 md:pt-12">
-              <p className="text-xs font-medium uppercase leading-4 tracking-[0.06em] text-mg-label">Step {i + 1}</p>
-              <h3 className="mt-2 text-[28px] font-semibold leading-9 tracking-[-0.01em]">{s.title}</h3>
-              <p className="mt-2 max-w-[300px] text-sm leading-5 text-mg-ink-2">{s.body}</p>
-              <div className="mt-6" aria-hidden="true">
-                {s.visual}
-              </div>
-            </li>
-          ))}
-        </ol>
-      </div>
+      <ol className="mt-8 grid gap-8 md:grid-cols-3">
+        {STEPS.map((s, i) => (
+          <Scene
+            as="li"
+            reveal
+            pause
+            key={s.title}
+            className="relative border-t border-mg-border-strong pt-6"
+          >
+            <span className="absolute -top-px left-0 h-px w-12 bg-mg-gold" aria-hidden="true" />
+            <p className="text-xs font-medium uppercase leading-4 tracking-[0.06em] text-mg-label">Step {i + 1}</p>
+            <h3 className="mt-2 text-[28px] font-semibold leading-9 tracking-[-0.01em]">{s.title}</h3>
+            <p className="mt-2 max-w-[300px] text-sm leading-5 text-mg-ink-2">{s.body}</p>
+            <div className="mt-6" aria-hidden="true">
+              {s.visual}
+            </div>
+          </Scene>
+        ))}
+      </ol>
     </section>
   );
 }

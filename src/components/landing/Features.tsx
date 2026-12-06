@@ -1,6 +1,7 @@
 import type { CSSProperties, ReactNode } from "react";
 import { ArrowRightIcon, CalendarIcon, CheckIcon, GaugeIcon, ScanIcon, TagIcon } from "./Icons";
-import { HEAT_CLASSES, heatLevels } from "./heat";
+import { HEAT_CLASSES, heatColumns } from "./heat";
+import { Scene } from "./Scene";
 
 /**
  * Bento feature grid. Each card pairs a couple of plain sentences with a small piece of
@@ -23,7 +24,11 @@ function FeatureCard({
   children: ReactNode;
 }) {
   return (
-    <li className={`flex flex-col rounded-mg-md border border-mg-border bg-mg-surface p-6 shadow-mg-card ${className}`}>
+    <Scene
+      as="li"
+      reveal
+      className={`flex flex-col rounded-mg-md border border-mg-border bg-mg-surface p-6 shadow-mg-card ${className}`}
+    >
       <span className="grid size-9 place-items-center rounded-mg-sm border border-mg-gold/25 bg-mg-wash text-mg-gold">
         {icon}
       </span>
@@ -32,7 +37,7 @@ function FeatureCard({
       <div className="mt-6 flex-1 content-end" aria-hidden="true">
         {children}
       </div>
-    </li>
+    </Scene>
   );
 }
 
@@ -43,11 +48,15 @@ const FILED = [
   { merchant: "Pharmacy", category: "Health", dot: "bg-mg-cat-health" },
 ];
 
-const HEAT = heatLevels(14, 2);
+const HEAT = heatColumns(14, 2);
 
 export function Features() {
   return (
-    <section className="mx-auto w-full max-w-[1120px] px-6 py-12 sm:px-8" aria-labelledby="features-title">
+    <section
+      className="mg-defer mx-auto w-full max-w-[1120px] px-6 py-12 sm:px-8"
+      style={{ "--h": "760px" } as CSSProperties}
+      aria-labelledby="features-title"
+    >
       <h2 id="features-title" className="text-2xl font-semibold leading-8 tracking-[-0.01em]">
         Budgeting that does the boring part
       </h2>
@@ -166,16 +175,13 @@ export function Features() {
           body="See your total, where it went, and which days you spent the most. Handy for spotting the week you ordered out five times."
         >
           <div className="flex items-end justify-between gap-4">
-            <div
-              className="grid grid-flow-col gap-1"
-              style={{ gridTemplateRows: "repeat(7, 12px)", gridAutoColumns: "12px" }}
-            >
-              {HEAT.map((level, i) => (
-                <span
-                  key={i}
-                  className={`mg-in-cell rounded-mg-xs ${HEAT_CLASSES[level]}`}
-                  style={{ "--c": Math.floor(i / 7) } as CSSProperties}
-                />
+            <div className="flex gap-1">
+              {HEAT.map((week, w) => (
+                <span key={w} className="mg-in-cell grid gap-1" style={{ "--c": w } as CSSProperties}>
+                  {week.map((level, d) => (
+                    <span key={d} className={`size-3 rounded-mg-xs ${HEAT_CLASSES[level]}`} />
+                  ))}
+                </span>
               ))}
             </div>
             <div className="hidden items-center gap-1.5 text-xs leading-4 text-mg-muted sm:flex">

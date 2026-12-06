@@ -38,11 +38,11 @@ export function Coin({ size = 128 }: { size?: number }) {
   );
 }
 
-/** Small flat coin used as the roller on the "how it works" line. */
+/** Small flat coin, used on the belt under the hero. */
 export function MiniCoin({ size = 24 }: { size?: number }) {
   return (
     <span
-      className="grid place-items-center rounded-full bg-mg-gold text-mg-on-gold shadow-mg-glow"
+      className="grid place-items-center rounded-full bg-mg-gold text-mg-on-gold"
       style={{ width: size, height: size }}
       aria-hidden="true"
     >

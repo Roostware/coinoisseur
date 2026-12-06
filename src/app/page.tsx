@@ -2,11 +2,14 @@ import Link from "next/link";
 import { Suspense, type CSSProperties } from "react";
 import { AuthError, AuthLinks } from "@/components/landing/AuthLinks";
 import { Coin, Sparkle } from "@/components/landing/Coin";
+import { CoinBelt } from "@/components/landing/CoinBelt";
 import { Faq } from "@/components/landing/Faq";
 import { Features } from "@/components/landing/Features";
 import { HowItWorks } from "@/components/landing/HowItWorks";
 import { CheckIcon, LockIcon, Logo } from "@/components/landing/Icons";
 import { Preview } from "@/components/landing/Preview";
+import { Scene } from "@/components/landing/Scene";
+import { StickyNav } from "@/components/landing/StickyNav";
 import { Trust } from "@/components/landing/Trust";
 
 const PROOF = ["Point your camera at a receipt", "It fills in the details for you", "Your budgets update on their own"];
@@ -15,7 +18,7 @@ export default function Home() {
   return (
     <div className="mg-page flex min-h-screen flex-1 flex-col">
       {/* Nav: sticky, and picks up a surface and hairline once the page scrolls */}
-      <header className="mg-nav">
+      <StickyNav>
         <div className="mx-auto flex h-[72px] w-full max-w-[1120px] items-center justify-between px-6 sm:px-8">
           <Link href="/" className="mg-focus rounded-mg-sm" aria-label="Coinoisseur home">
             <Logo />
@@ -24,11 +27,11 @@ export default function Home() {
             <AuthLinks variant="nav" />
           </Suspense>
         </div>
-      </header>
+      </StickyNav>
 
       <main className="flex-1">
         {/* Hero */}
-        <section className="mg-glow mx-auto grid w-full max-w-[1120px] items-center gap-16 px-6 pb-24 pt-10 sm:px-8 lg:grid-cols-[1fr_minmax(0,540px)] lg:gap-12 lg:pb-32 lg:pt-16">
+        <section className="mg-glow mx-auto grid w-full max-w-[1120px] items-center gap-16 px-6 pb-8 pt-10 sm:px-8 lg:grid-cols-[1fr_minmax(0,540px)] lg:gap-12 lg:pb-10 lg:pt-16">
           <div>
             <Suspense fallback={null}>
               <AuthError />
@@ -70,10 +73,12 @@ export default function Home() {
             </div>
           </div>
 
-          <div className="mg-rise pb-12 sm:pr-6 lg:pr-8" style={{ "--mg-delay": "320ms" } as CSSProperties}>
+          <Scene pause className="mg-rise pb-12 sm:pr-6 lg:pr-8" style={{ "--mg-delay": "320ms" } as CSSProperties}>
             <Preview />
-          </div>
+          </Scene>
         </section>
+
+        <CoinBelt />
 
         <Features />
         <HowItWorks />
@@ -83,7 +88,8 @@ export default function Home() {
         {/* Final call to action. The sign-in options live on the hosted login page, one click away. */}
         <section
           id="start"
-          className="mx-auto w-full max-w-[1120px] px-6 pb-24 pt-12 sm:px-8"
+          className="mg-defer mx-auto w-full max-w-[1120px] px-6 pb-24 pt-12 sm:px-8"
+          style={{ "--h": "380px" } as CSSProperties}
           aria-labelledby="start-title"
         >
           <div className="relative flex flex-col gap-8 overflow-hidden rounded-mg-md border border-mg-border bg-mg-surface p-8 shadow-mg-card md:flex-row md:items-center md:gap-10 md:p-10">
@@ -93,12 +99,12 @@ export default function Home() {
               style={{ background: "radial-gradient(circle, rgba(233,188,34,0.12), transparent 65%)" }}
               aria-hidden="true"
             />
-            <div className="relative grid shrink-0 place-items-center self-center md:px-4" aria-hidden="true">
+            <Scene pause className="relative grid shrink-0 place-items-center self-center md:px-4">
               <Coin size={112} />
               <Sparkle className="-right-1 top-1" style={{ "--d": "0.4s" } as CSSProperties} />
               <Sparkle className="-left-2 bottom-5 scale-75" style={{ "--d": "2.1s" } as CSSProperties} />
               <Sparkle className="right-3 -bottom-1 scale-90" style={{ "--d": "3.3s" } as CSSProperties} />
-            </div>
+            </Scene>
             <div className="relative flex-1">
               <h2 id="start-title" className="text-[28px] font-semibold leading-9 tracking-[-0.01em]">
                 Try it on your next receipt

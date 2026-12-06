@@ -1,6 +1,6 @@
 import type { CSSProperties } from "react";
 import { CheckIcon } from "./Icons";
-import { HEAT_CLASSES, heatLevels } from "./heat";
+import { HEAT_CLASSES, heatColumns } from "./heat";
 import { Skeleton, Swap } from "./Swap";
 
 /**
@@ -26,7 +26,7 @@ const METERS: Array<{ name: string; spent: string; limit: string; pct: number; f
   { name: "Transport", spent: "$244", limit: "$300", pct: 81, fill: "bg-mg-cat-transport" },
 ];
 
-const HEAT = heatLevels(15);
+const HEAT = heatColumns(15);
 
 const RECEIPT_ITEMS: Array<{ name: string; amount: string; step: "a" | "b" | "c"; width: string }> = [
   { name: "Sourdough loaf", amount: "$6.50", step: "a", width: "96px" },
@@ -119,16 +119,17 @@ export function Preview() {
 
         <div className="mt-6 border-t border-mg-border pt-5">
           <p className="text-xs font-medium uppercase leading-4 tracking-[0.06em] text-mg-label">Spending days</p>
-          <div
-            className="mt-3 grid grid-flow-col gap-1"
-            style={{ gridTemplateRows: "repeat(7, 12px)", gridAutoColumns: "12px" }}
-          >
-            {HEAT.map((level, i) => (
+          <div className="mt-3 flex gap-1">
+            {HEAT.map((week, w) => (
               <span
-                key={i}
-                className={`mg-cell rounded-mg-xs ${HEAT_CLASSES[level]}`}
-                style={{ "--mg-delay": `${600 + Math.floor(i / 7) * 35}ms` } as CSSProperties}
-              />
+                key={w}
+                className="mg-cell grid gap-1"
+                style={{ "--mg-delay": `${600 + w * 35}ms` } as CSSProperties}
+              >
+                {week.map((level, d) => (
+                  <span key={d} className={`size-3 rounded-mg-xs ${HEAT_CLASSES[level]}`} />
+                ))}
+              </span>
             ))}
           </div>
         </div>
