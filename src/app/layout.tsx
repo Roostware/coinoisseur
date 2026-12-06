@@ -20,6 +20,19 @@ export const metadata: Metadata = {
   title: "Coinoisseur: snap receipts, follow your budget",
   description:
     "Photograph a receipt and Coinoisseur reads it, files it under a category and shows how you're tracking against your monthly budgets.",
+  openGraph: {
+    type: "website",
+    siteName: "Coinoisseur",
+    title: "Coinoisseur: your receipts, already budgeted",
+    description:
+      "Snap a receipt and Coinoisseur reads it, files it under a category and shows where you stand against your monthly budgets.",
+  },
+  twitter: {
+    card: "summary",
+    title: "Coinoisseur: your receipts, already budgeted",
+    description:
+      "Snap a receipt and Coinoisseur reads it, files it under a category and shows where you stand against your monthly budgets.",
+  },
 };
 
 export const viewport: Viewport = {
