@@ -14,3 +14,12 @@ export function heatLevels(weeks: number, phase = 0): number[] {
     return Math.max(0, Math.min(4, level));
   });
 }
+
+/**
+ * The same levels grouped into columns of seven days. Animating one wrapper per column
+ * (14 or 15 of them) is far cheaper than animating every one of ~100 cells.
+ */
+export function heatColumns(weeks: number, phase = 0): number[][] {
+  const levels = heatLevels(weeks, phase);
+  return Array.from({ length: weeks }, (_, w) => levels.slice(w * 7, w * 7 + 7));
+}

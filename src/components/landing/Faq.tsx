@@ -1,4 +1,4 @@
-import type { ReactNode } from "react";
+import type { CSSProperties, ReactNode } from "react";
 import { ChevronDownIcon } from "./Icons";
 
 /**
@@ -127,7 +127,11 @@ const QUESTIONS: Array<{ q: string; a: ReactNode }> = [
 
 export function Faq() {
   return (
-    <section className="mx-auto w-full max-w-[1120px] px-6 py-12 sm:px-8" aria-labelledby="faq-title">
+    <section
+      className="mg-defer mx-auto w-full max-w-[1120px] px-6 py-12 sm:px-8"
+      style={{ "--h": "680px" } as CSSProperties}
+      aria-labelledby="faq-title"
+    >
       <div className="grid gap-8 lg:grid-cols-[1fr_2fr] lg:gap-12">
         <div>
           <h2 id="faq-title" className="text-2xl font-semibold leading-8 tracking-[-0.01em]">

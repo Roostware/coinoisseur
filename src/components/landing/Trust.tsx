@@ -1,4 +1,4 @@
-import type { ReactNode } from "react";
+import type { CSSProperties, ReactNode } from "react";
 import { CloudIcon, KeyIcon, ShieldIcon } from "./Icons";
 
 /** Plain-language privacy points. Each one describes something the backend actually does. */
@@ -22,7 +22,11 @@ const POINTS: Array<{ icon: ReactNode; title: string; body: string }> = [
 
 export function Trust() {
   return (
-    <section className="mx-auto w-full max-w-[1120px] px-6 py-12 sm:px-8" aria-labelledby="trust-title">
+    <section
+      className="mg-defer mx-auto w-full max-w-[1120px] px-6 py-12 sm:px-8"
+      style={{ "--h": "400px" } as CSSProperties}
+      aria-labelledby="trust-title"
+    >
       <div className="rounded-mg-md border border-mg-border bg-mg-surface p-8 shadow-mg-card md:p-10">
         <h2 id="trust-title" className="text-2xl font-semibold leading-8 tracking-[-0.01em]">
           Your receipts are private
