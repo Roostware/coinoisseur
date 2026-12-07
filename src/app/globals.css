@@ -169,6 +169,24 @@ body {
   .mg-btn-quiet:hover {
     background: var(--mg-hover-control);
   }
+  /* Text input for the sign-in pages: 44px, flat, gold focus ring. */
+  .mg-field {
+    display: block;
+    width: 100%;
+    min-height: 44px;
+    border-radius: var(--mg-radius-sm);
+    border: 1px solid var(--mg-border-control);
+    background: var(--mg-bg);
+    padding: 0 12px;
+    font-size: 15px;
+    line-height: 20px;
+    color: var(--mg-ink);
+  }
+  .mg-field:focus {
+    outline: none;
+    border-color: var(--mg-gold);
+    box-shadow: 0 0 0 3px var(--mg-gold-wash);
+  }
 }
 
 /* Entrance motion: one quiet rise, and the heatmap filling in. Off for reduced motion. */

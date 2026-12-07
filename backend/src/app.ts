@@ -10,7 +10,8 @@ import {
   type UploadTicket,
   type User,
 } from "../../shared/types";
-import type { AuthClient } from "./auth/cognito";
+import type { AuthClient, TokenSet, VerifiedIdentity } from "./auth/cognito";
+import { registerPasswordRoutes } from "./auth/password-routes";
 import type { RuntimeConfig } from "./config";
 import type { Repo } from "./data/repo";
 import { clearCookie, OAUTH_STATE_COOKIE, parseCookies, serializeCookie, SESSION_COOKIE } from "./lib/cookies";
@@ -52,12 +53,12 @@ export interface AppDeps {
   log?: (msg: string, data?: Record<string, unknown>) => void;
 }
 
-type Env = { Variables: { user: User } };
+export type Env = { Variables: { user: User } };
 
 const nowSeconds = () => Math.floor(Date.now() / 1000);
 const today = () => new Date().toISOString().slice(0, 10);
 
-function apiError(c: Context, status: 400 | 401 | 403 | 404 | 429 | 500, error: string, message: string) {
+function apiError(c: Context, status: 400 | 401 | 403 | 404 | 429 | 500 | 502, error: string, message: string) {
   return c.json<ApiError>({ error, message }, status);
 }
 
@@ -140,7 +141,34 @@ export function createApp(deps: AppDeps) {
     await next();
   };
 
+  /** Records the user and starts a server-side session; the browser gets only an opaque HttpOnly cookie. */
+  const startSession = async (c: Context<Env>, identity: VerifiedIdentity) => {
+    await deps.repo.upsertUser({ id: identity.sub, email: identity.email, name: identity.name });
+    const token = randomToken();
+    const created = nowSeconds();
+    await deps.kv.putSession(sha256Base64Url(token), {
+      userId: identity.sub,
+      email: identity.email,
+      name: identity.name,
+      createdAt: created,
+      expiresAt: created + SESSION_TTL_SECONDS,
+    });
+    c.header("set-cookie", serializeCookie(SESSION_COOKIE, token, { maxAgeSeconds: SESSION_TTL_SECONDS }), {
+      append: true,
+    });
+  };
+
+  /** Password sign-in: verify the ID token Cognito issued, then start a session. */
+  const finishSignIn = async (c: Context<Env>, tokens: TokenSet) => {
+    const identity = await deps.auth.verifyIdToken(tokens.idToken);
+    // The app uses its own session from here on; Cognito's refresh token is not needed.
+    if (tokens.refreshToken) await deps.auth.revokeRefreshToken(tokens.refreshToken).catch(() => undefined);
+    await startSession(c, identity);
+  };
+
   // ---------------- /auth ----------------
+
+  registerPasswordRoutes({ app, deps, csrf, finishSignIn, log });
 
   app.get("/auth/login", async (c) => {
     const cfg = await deps.config();
@@ -237,20 +265,7 @@ export function createApp(deps: AppDeps) {
       return fail("signin_failed");
     }
 
-    await deps.repo.upsertUser({ id: identity.sub, email: identity.email, name: identity.name });
-    const token = randomToken();
-    const created = nowSeconds();
-    await deps.kv.putSession(sha256Base64Url(token), {
-      userId: identity.sub,
-      email: identity.email,
-      name: identity.name,
-      createdAt: created,
-      expiresAt: created + SESSION_TTL_SECONDS,
-    });
-
-    c.header("set-cookie", serializeCookie(SESSION_COOKIE, token, { maxAgeSeconds: SESSION_TTL_SECONDS }), {
-      append: true,
-    });
+    await startSession(c, identity);
     c.header("set-cookie", clearCookie(OAUTH_STATE_COOKIE), { append: true });
     const returnOrigin = [cfg.appOrigin, cfg.localDevOrigin].includes(pending.returnOrigin)
       ? pending.returnOrigin

@@ -51,6 +51,7 @@ monthly category budgets. Serverless on AWS, pay-per-use, no servers or VPC to m
 | `backend/scripts/migrate.ts` | Applies migrations and the least-privilege DB grants |
 | `infra/` | AWS CDK app (`infra/lib/coinoisseur-stack.ts`, per-stage settings in `infra/lib/config.ts`) |
 | `docs/identity-providers.md` | Setting up Google, Apple and Microsoft sign-in |
+| `docs/turnstile.md` | Setting up the Cloudflare Turnstile check on email sign-up |
 
 ## Commands
 

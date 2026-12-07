@@ -11,6 +11,7 @@ import {
  * Small key-value table (DynamoDB, on-demand, TTL on `expiresAt`) holding:
  *   session#<sha256(token)>   server-side sessions
  *   oauth#<state>             in-flight sign-in attempts (PKCE verifier, redirect URI)
+ *   mfa#<id>                  password sign-ins waiting for an authenticator code
  *   scan#<userId>#<day>       daily receipt-scan counters
  * Only hashes of session tokens are stored, so a table leak does not expose live sessions.
  */
@@ -36,6 +37,14 @@ export interface OAuthStateRecord {
   expiresAt: number;
 }
 
+/** A password sign-in paused for a second factor. Cognito's own session string stays on the server. */
+export interface MfaChallengeRecord {
+  /** Cognito's internal username, needed to answer the challenge. */
+  username: string;
+  session: string;
+  expiresAt: number;
+}
+
 export interface KvStore {
   putSession(hash: string, session: SessionRecord): Promise<void>;
   getSession(hash: string): Promise<SessionRecord | null>;
@@ -43,6 +52,10 @@ export interface KvStore {
   putOAuthState(state: string, record: OAuthStateRecord): Promise<void>;
   /** Reads and deletes in one step so a state value can be used only once. */
   takeOAuthState(state: string): Promise<OAuthStateRecord | null>;
+  putMfaChallenge(id: string, record: MfaChallengeRecord): Promise<void>;
+  /** Reads without deleting, so a mistyped code can be retried until the challenge expires. */
+  getMfaChallenge(id: string): Promise<MfaChallengeRecord | null>;
+  deleteMfaChallenge(id: string): Promise<void>;
   /** Increments today's counter; returns false (without incrementing) once `limit` is reached. */
   tryConsumeScan(userId: string, day: string, limit: number): Promise<boolean>;
 }
@@ -99,6 +112,23 @@ export class DynamoKvStore implements KvStore {
       retried: item.retried,
       expiresAt: item.expiresAt,
     };
+  }
+
+  async putMfaChallenge(id: string, record: MfaChallengeRecord): Promise<void> {
+    await this.doc.send(new PutCommand({ TableName: this.table, Item: { pk: `mfa#${id}`, ...record } }));
+  }
+
+  async getMfaChallenge(id: string): Promise<MfaChallengeRecord | null> {
+    const res = await this.doc.send(
+      new GetCommand({ TableName: this.table, Key: { pk: `mfa#${id}` }, ConsistentRead: true }),
+    );
+    const item = res.Item as (MfaChallengeRecord & { pk: string }) | undefined;
+    if (!item || item.expiresAt <= nowSeconds()) return null;
+    return { username: item.username, session: item.session, expiresAt: item.expiresAt };
+  }
+
+  async deleteMfaChallenge(id: string): Promise<void> {
+    await this.doc.send(new DeleteCommand({ TableName: this.table, Key: { pk: `mfa#${id}` } }));
   }
 
   async tryConsumeScan(userId: string, day: string, limit: number): Promise<boolean> {

@@ -13,6 +13,10 @@ import type { PreSignUpTriggerEvent } from "aws-lambda";
  *    than linked, which blocks "pre-hijacking" an account by registering a victim's email first.
  *  - If no user exists yet, creates the canonical email user (with a random password the person
  *    never sees; "Forgot password" lets them add email sign-in later) and links to it.
+ *
+ * It is also where Cloudflare Turnstile is enforced for email sign-ups (PreSignUp_SignUp). The
+ * sign-up page sends the Turnstile token as ClientMetadata; sign-ups that arrive without a valid
+ * token, including ones sent straight to Cognito or through its hosted page, are refused here.
  */
 
 export interface CognitoUser {
@@ -31,6 +35,11 @@ export interface LinkingIdp {
 export interface LinkingOptions {
   /** Providers whose email claim is trusted without an email_verified flag. */
   trustedEmailProviders: string[];
+  /**
+   * Checks a Turnstile token. Undefined when Turnstile is not set up, in which case email sign-ups
+   * are refused (fail closed) instead of waved through.
+   */
+  verifyTurnstileToken?: (token: string) => Promise<boolean>;
   log?: (msg: string, data?: Record<string, unknown>) => void;
 }
 
@@ -57,6 +66,22 @@ export async function handlePreSignUp(
   opts: LinkingOptions,
 ): Promise<PreSignUpTriggerEvent> {
   const log = opts.log ?? (() => undefined);
+
+  if (event.triggerSource === "PreSignUp_SignUp") {
+    // Cognito shows these messages to the caller as "PreSignUp failed with error <message>." and
+    // the API translates them (see errors.ts), so they are codes, not prose.
+    if (!opts.verifyTurnstileToken) {
+      log("Refusing email sign-up: Turnstile is not set up");
+      throw new Error("signup_unavailable");
+    }
+    const token = event.request.clientMetadata?.turnstileToken;
+    if (!token || !(await opts.verifyTurnstileToken(token))) {
+      log("Refusing email sign-up: Turnstile check failed", { hasToken: !!token });
+      throw new Error("turnstile_failed");
+    }
+    return event;
+  }
+
   if (event.triggerSource !== "PreSignUp_ExternalProvider") return event;
 
   const external = parseExternalUsername(event.userName);

@@ -1,6 +1,7 @@
 import * as path from "node:path";
 import * as fs from "node:fs";
 import {
+  ArnFormat,
   CfnOutput,
   Duration,
   Fn,
@@ -189,10 +190,12 @@ export class CoinoisseurStack extends Stack {
           // Session tokens live in HttpOnly cookies, which injected scripts cannot read.
           contentSecurityPolicy: [
             "default-src 'self'",
-            "script-src 'self' 'unsafe-inline'",
+            // Cloudflare Turnstile (the sign-up bot check) loads a script, calls back to Cloudflare and runs in an iframe.
+            "script-src 'self' 'unsafe-inline' https://challenges.cloudflare.com",
             "style-src 'self' 'unsafe-inline'",
             `img-src 'self' data: blob: ${s3Hosts}`,
-            `connect-src 'self' ${s3Hosts}`,
+            `connect-src 'self' ${s3Hosts} https://challenges.cloudflare.com`,
+            "frame-src https://challenges.cloudflare.com",
             "font-src 'self'",
             "object-src 'none'",
             "base-uri 'self'",
@@ -363,6 +366,12 @@ function handler(event) {
       },
       mfa: cognito.Mfa.OPTIONAL,
       mfaSecondFactor: { otp: true, sms: false },
+      // The email people get when they sign up with an email and password.
+      userVerification: {
+        emailStyle: cognito.VerificationEmailStyle.CODE,
+        emailSubject: "Your Coinoisseur verification code",
+        emailBody: "Welcome to Coinoisseur. Your verification code is {####}. It expires in 24 hours. If you didn't create an account, you can ignore this email.",
+      },
       accountRecovery: cognito.AccountRecovery.EMAIL_ONLY,
       deletionProtection: cfg.retainData,
       removalPolicy: dataRemoval,
@@ -387,6 +396,8 @@ function handler(event) {
       environment: {
         NODE_OPTIONS: "--enable-source-maps",
         TRUSTED_EMAIL_PROVIDERS: cfg.identityProviders.microsoft?.trustEmailForLinking ? "Microsoft" : "",
+        // The function reads the Turnstile secret key from this secret at runtime; it is never an env value.
+        ...(cfg.turnstile ? { TURNSTILE_SECRET_NAME: cfg.idpSecretName } : {}),
       },
     });
     userPool.addTrigger(cognito.UserPoolOperation.PRE_SIGN_UP, preSignUpFn);
@@ -405,6 +416,15 @@ function handler(event) {
           ],
           resources: [userPool.userPoolArn],
         }),
+        ...(cfg.turnstile
+          ? [
+              new iam.PolicyStatement({
+                actions: ["secretsmanager:GetSecretValue"],
+                // Secrets Manager appends a random suffix to the ARN.
+                resources: [Stack.of(this).formatArn({ service: "secretsmanager", resource: "secret", resourceName: `${cfg.idpSecretName}-*`, arnFormat: ArnFormat.COLON_RESOURCE_NAME })],
+              }),
+            ]
+          : []),
       ],
     });
     apiFn.addToRolePolicy(
@@ -486,6 +506,9 @@ function handler(event) {
       userPoolClientName: "web-bff",
       // Confidential client: only the API Lambda (server side) talks to the token endpoint.
       generateSecret: true,
+      // The backend signs people in with their email and password server-side (the browser never
+      // sees Cognito tokens), which needs the password flow enabled.
+      authFlows: { userPassword: true },
       oAuth: {
         flows: { authorizationCodeGrant: true },
         scopes: [cognito.OAuthScope.OPENID, cognito.OAuthScope.EMAIL, cognito.OAuthScope.PROFILE],
@@ -521,6 +544,13 @@ function handler(event) {
         appOrigin,
         cognitoDomain: domain.baseUrl(),
         clientId: webClient.userPoolClientId,
+        providers: [
+          ...(idps.google ? ["Google"] : []),
+          ...(idps.apple ? ["SignInWithApple"] : []),
+          ...(idps.microsoft ? ["Microsoft"] : []),
+        ],
+        // Public by design. Without it the API refuses email sign-up.
+        ...(cfg.turnstile ? { turnstileSiteKey: cfg.turnstile.siteKey } : {}),
         ...(cfg.allowLocalhost ? { localDevOrigin: LOCAL_DEV_ORIGIN } : {}),
       }),
     });

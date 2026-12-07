@@ -2,14 +2,13 @@
 
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
-import { loginUrl } from "@/lib/api";
 import { useMe } from "@/lib/hooks";
 import { ArrowRightIcon } from "./Icons";
 
 /**
  * Call-to-action buttons that follow the session: signed-out visitors get
- * "Get started" / "Sign in" (plain links, because sign-in is a full-page redirect
- * through Cognito); signed-in visitors get a way back to their dashboard.
+ * "Get started" / "Sign in" (the app's own pages); signed-in visitors get a way
+ * back to their dashboard.
  * While the session check is in flight we render the signed-out buttons so the
  * layout never shifts.
  */
@@ -28,25 +27,25 @@ export function AuthLinks({ variant }: { variant: "nav" | "hero" }) {
   if (variant === "nav") {
     return (
       <div className="flex items-center gap-2">
-        <a href={loginUrl()} className="mg-btn mg-btn-quiet hidden sm:inline-flex">
+        <Link href="/signin/" className="mg-btn mg-btn-quiet hidden sm:inline-flex">
           Sign in
-        </a>
-        <a href={loginUrl(undefined, "signup")} className="mg-btn mg-btn-primary">
+        </Link>
+        <Link href="/signup/" className="mg-btn mg-btn-primary">
           Get started
-        </a>
+        </Link>
       </div>
     );
   }
 
   return (
     <div className="flex flex-col gap-3 sm:flex-row">
-      <a href={loginUrl(undefined, "signup")} className="mg-btn mg-btn-primary">
+      <Link href="/signup/" className="mg-btn mg-btn-primary">
         Get started
         <ArrowRightIcon size={16} />
-      </a>
-      <a href={loginUrl()} className="mg-btn mg-btn-ghost">
+      </Link>
+      <Link href="/signin/" className="mg-btn mg-btn-ghost">
         Sign in
-      </a>
+      </Link>
     </div>
   );
 }
