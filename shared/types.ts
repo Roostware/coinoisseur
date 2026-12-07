@@ -86,6 +86,31 @@ export interface ApiError {
   message: string;
 }
 
+/** What the sign-in and sign-up pages need to know about this deployment (GET /auth/config). */
+export interface AuthConfig {
+  /** Social providers that are set up, e.g. ["Google"]. */
+  providers: IdentityProvider[];
+  /**
+   * Public Cloudflare Turnstile site key. Null means Turnstile is not set up, in which case
+   * email sign-up is turned off (the API refuses it) and only existing accounts can sign in.
+   */
+  turnstileSiteKey: string | null;
+}
+
+/** Result of a sign-in step: either signed in, or another step is needed. */
+export type SignInResult =
+  | { status: "signed_in" }
+  /** The account has an authenticator app set up; send the 6-digit code to /auth/signin/mfa. */
+  | { status: "mfa"; challengeId: string }
+  /** The email was never verified; a new code has just been sent. */
+  | { status: "verify"; email: string; destination: string | null };
+
+export interface SignUpResult {
+  email: string;
+  /** Masked address the code was sent to, e.g. "a***@e***.com". */
+  destination: string | null;
+}
+
 export const ALLOWED_UPLOAD_TYPES = ["image/jpeg", "image/png", "image/webp"] as const;
 export type UploadContentType = (typeof ALLOWED_UPLOAD_TYPES)[number];
 /** Bedrock's per-image limit is 3.75 MB; the browser shrinks images well below this. */

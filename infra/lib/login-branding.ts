@@ -197,6 +197,9 @@ export function loginBrandingAssets(enabled: EnabledProviders): cognito.CfnManag
   const assets = [
     // Cognito requires logo assets to be between 1:1 and 4:1 (width:height); the lockup is 274x72 (3.8:1).
     ...svgAsset("form-logo.svg", "FORM_LOGO"),
+    // The Midnight Gold ground with coins drifting at different depths. Plain SVG (no scripts or
+    // external references); its slow motion stops under prefers-reduced-motion. Drawn to survive
+    // being cropped to any screen shape, since Cognito decides how it is fitted.
     ...svgAsset("page-background.svg", "PAGE_BACKGROUND"),
     ...svgAsset("favicon.svg", "FAVICON_SVG"),
   ];

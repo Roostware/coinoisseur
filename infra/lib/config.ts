@@ -30,6 +30,12 @@ export interface StageConfig {
   };
   /** Name of the Secrets Manager secret holding googleClientSecret, applePrivateKey, microsoftClientSecret. */
   idpSecretName: string;
+  /**
+   * Cloudflare Turnstile for email sign-up. `siteKey` is public. The secret key goes in the Secrets
+   * Manager secret above as `turnstileSecretKey` (see docs/turnstile.md). Leave unset and email
+   * sign-up stays switched off.
+   */
+  turnstile?: { siteKey: string };
   /** Lets http://localhost:3000 complete sign-in (for `next dev` against this stage). */
   allowLocalhost: boolean;
   /** Bedrock inference profile used for receipt extraction, and the model it routes to (for IAM). */
@@ -67,6 +73,7 @@ export const STAGES: Record<string, StageConfig> = {
       // microsoft: { clientId: "00000000-0000-0000-0000-000000000000", tenant: "consumers" },
     },
     idpSecretName: "coinoisseur/dev/idp",
+    turnstile: { siteKey: "0x4AAAAAAGjdkjsvVD5VDD6I" },
     allowLocalhost: true,
     bedrock: NOVA_2_LITE,
     dailyScanLimit: 50,

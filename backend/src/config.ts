@@ -1,5 +1,6 @@
 import { GetParameterCommand, SSMClient } from "@aws-sdk/client-ssm";
 import { z } from "zod";
+import { IDENTITY_PROVIDERS } from "../../shared/types";
 
 function required(name: string): string {
   const value = process.env[name];
@@ -46,6 +47,10 @@ export const runtimeConfigSchema = z.object({
   clientId: z.string().min(1),
   /** Extra origin allowed for sign-in redirects during local development (dev stage only). */
   localDevOrigin: z.url().optional(),
+  /** Social providers that are set up on the user pool (the sign-in pages offer a button for each). */
+  providers: z.array(z.enum(IDENTITY_PROVIDERS)).default([]),
+  /** Public Cloudflare Turnstile site key. Absent means email sign-up is turned off. */
+  turnstileSiteKey: z.string().min(1).optional(),
 });
 export type RuntimeConfig = z.infer<typeof runtimeConfigSchema>;
 

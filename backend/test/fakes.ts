@@ -2,13 +2,14 @@ import { vi } from "vitest";
 import type { AppDeps, AppRepo } from "../src/app";
 import type { AuthClient } from "../src/auth/cognito";
 import type { RuntimeConfig } from "../src/config";
-import type { KvStore, OAuthStateRecord, SessionRecord } from "../src/lib/kv";
+import type { KvStore, MfaChallengeRecord, OAuthStateRecord, SessionRecord } from "../src/lib/kv";
 import type { ReceiptStorage } from "../src/lib/storage";
 
 export class MemoryKv implements KvStore {
   sessions = new Map<string, SessionRecord>();
   states = new Map<string, OAuthStateRecord>();
   scans = new Map<string, number>();
+  mfa = new Map<string, MfaChallengeRecord>();
 
   async putSession(hash: string, s: SessionRecord) {
     this.sessions.set(hash, s);
@@ -28,6 +29,16 @@ export class MemoryKv implements KvStore {
     this.states.delete(state);
     return r;
   }
+  async putMfaChallenge(id: string, r: MfaChallengeRecord) {
+    this.mfa.set(id, r);
+  }
+  async getMfaChallenge(id: string) {
+    const r = this.mfa.get(id);
+    return r && r.expiresAt > Date.now() / 1000 ? r : null;
+  }
+  async deleteMfaChallenge(id: string) {
+    this.mfa.delete(id);
+  }
   async tryConsumeScan(userId: string, day: string, limit: number) {
     const key = `${userId}#${day}`;
     const n = this.scans.get(key) ?? 0;
@@ -42,6 +53,8 @@ export const CONFIG: RuntimeConfig = {
   cognitoDomain: "https://login.example.com",
   clientId: "client123",
   localDevOrigin: "http://localhost:3000",
+  providers: ["Google"],
+  turnstileSiteKey: "site-key",
 };
 
 export const ORIGIN_VERIFY = "verify-secret";
@@ -79,6 +92,13 @@ export function fakeAuth(): { [K in keyof AuthClient]: ReturnType<typeof vi.fn> 
     exchangeCode: vi.fn().mockResolvedValue({ idToken: "id-token", refreshToken: "refresh-token" }),
     verifyIdToken: vi.fn().mockResolvedValue({ sub: USER_ID, email: "a@example.com", name: "Ada" }),
     revokeRefreshToken: vi.fn().mockResolvedValue(undefined),
+    signUp: vi.fn().mockResolvedValue({ destination: "a***@e***.com" }),
+    confirmSignUp: vi.fn().mockResolvedValue(undefined),
+    resendConfirmation: vi.fn().mockResolvedValue({ destination: "a***@e***.com" }),
+    passwordSignIn: vi.fn().mockResolvedValue({ kind: "tokens", idToken: "id-token", refreshToken: "refresh-token" }),
+    completeMfa: vi.fn().mockResolvedValue({ idToken: "id-token", refreshToken: "refresh-token" }),
+    forgotPassword: vi.fn().mockResolvedValue(undefined),
+    confirmForgotPassword: vi.fn().mockResolvedValue(undefined),
   };
 }
 

@@ -76,12 +76,16 @@ describe("pre sign-up account linking", () => {
     expect(idp.linkProvider).toHaveBeenCalledWith(POOL, "existing-uuid", "Microsoft", "abc");
   });
 
-  it("leaves email/password and admin sign-ups alone", async () => {
+  it("leaves admin-created users alone and never links email sign-ups", async () => {
     const idp = fakeIdp();
-    for (const triggerSource of ["PreSignUp_SignUp", "PreSignUp_AdminCreateUser"] as const) {
-      await handlePreSignUp(event({ triggerSource, userName: "ada@example.com" }), idp, opts);
-    }
+    await handlePreSignUp(event({ triggerSource: "PreSignUp_AdminCreateUser", userName: "ada@example.com" }), idp, opts);
+    // Email sign-ups are handled by the Turnstile check (see auth-flow.test.ts), not by linking.
+    await handlePreSignUp(event({ triggerSource: "PreSignUp_SignUp", userName: "ada@example.com" }), idp, {
+      ...opts,
+      verifyTurnstileToken: async () => true,
+    }).catch(() => undefined);
     expect(idp.findUsersByEmail).not.toHaveBeenCalled();
+    expect(idp.linkProvider).not.toHaveBeenCalled();
   });
 
   it("refuses emails that could break the ListUsers filter", async () => {

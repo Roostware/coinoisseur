@@ -33,6 +33,38 @@ describe("CoinoisseurStack", () => {
     });
   });
 
+  it("enables the password flow for the server-side email sign-in", () => {
+    template.hasResourceProperties("AWS::Cognito::UserPoolClient", {
+      ExplicitAuthFlows: Match.arrayWith(["ALLOW_USER_PASSWORD_AUTH"]),
+    });
+  });
+
+  it("allows Cloudflare Turnstile in the CSP and nowhere else", () => {
+    const csp = JSON.stringify(Object.values(template.findResources("AWS::CloudFront::ResponseHeadersPolicy")));
+    expect(csp).toContain("frame-src https://challenges.cloudflare.com");
+    expect(csp).toMatch(/script-src[^"]*https:\/\/challenges\.cloudflare\.com/);
+  });
+
+  it("leaves email sign-up off until Turnstile is configured", () => {
+    const off = synth({ turnstile: undefined });
+    expect(JSON.stringify(off.toJSON())).not.toContain("TURNSTILE_SECRET_NAME");
+    expect(JSON.stringify(off.toJSON())).not.toContain("turnstileSiteKey");
+  }, 60_000);
+
+  it("wires Turnstile: public site key to the API, secret read by the trigger at runtime", () => {
+    const on = synth({ turnstile: { siteKey: "0x4AAAA-site" } });
+    const json = JSON.stringify(on.toJSON());
+    expect(json).toContain("turnstileSiteKey");
+    expect(json).toContain("0x4AAAA-site");
+    on.hasResourceProperties("AWS::Lambda::Function", {
+      Environment: { Variables: Match.objectLike({ TURNSTILE_SECRET_NAME: "coinoisseur/dev/idp" }) },
+    });
+    const policies = Object.values(on.findResources("AWS::IAM::Policy")).map((p) => JSON.stringify(p));
+    expect(policies.filter((p) => p.includes("secretsmanager:GetSecretValue" ))).toHaveLength(1);
+    // The secret value itself never appears in the template.
+    expect(json).not.toContain("turnstileSecretKey");
+  }, 60_000);
+
   it("uses managed login v2 with a branding style", () => {
     template.hasResourceProperties("AWS::Cognito::UserPoolDomain", { ManagedLoginVersion: 2 });
     template.resourceCountIs("AWS::Cognito::ManagedLoginBranding", 1);
