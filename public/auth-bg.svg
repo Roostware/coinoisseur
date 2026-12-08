@@ -42,12 +42,6 @@
       </g>
     </symbol>
 
-    <!-- A coin seen edge-on, for the stack and for a coin caught mid-turn. -->
-    <symbol id="edge-coin" viewBox="-50 -8 100 16" overflow="visible">
-      <rect x="-48" y="-5" width="96" height="10" rx="5" fill="url(#edge)"/>
-      <rect x="-48" y="-5" width="96" height="10" rx="5" fill="none" stroke="#7a5806" stroke-opacity="0.35"/>
-      <path d="M-40 -2.2H40" stroke="#fff2a8" stroke-opacity="0.45" stroke-width="1"/>
-    </symbol>
 
     <path id="spark" d="M0-10c.8 6.4 3.6 9.2 10 10-6.4.8-9.2 3.6-10 10-.8-6.4-3.6-9.2-10-10 6.4-.8 9.2-3.6 10-10Z" fill="#f2ca42"/>
   </defs>
@@ -68,8 +62,6 @@
   <g class="drift a" opacity="0.5" filter="url(#soft)"><use href="#coin" x="-10" y="-10" width="20" height="20" transform="translate(560 52) rotate(0)"/></g>
   <g class="drift b" opacity="0.9"><use href="#coin" x="-26" y="-26" width="52" height="52" transform="translate(668 104) rotate(-8)"/></g>
   <g class="drift a" opacity="0.9"><use href="#coin" x="-32" y="-32" width="64" height="64" transform="translate(790 790) rotate(10)"/></g>
-  <g opacity="0.95"><use href="#edge-coin" x="1210" y="836" width="120" height="16"/><use href="#edge-coin" x="1216" y="826" width="120" height="16"/><use href="#edge-coin" x="1206" y="816" width="120" height="16"/><use href="#edge-coin" x="1215" y="806" width="120" height="16"/><use href="#edge-coin" x="1207" y="796" width="120" height="16"/></g>
-  <g opacity="0.8"><use href="#edge-coin" x="1132" y="872" width="96" height="16"/><use href="#edge-coin" x="1138" y="862" width="96" height="16"/><use href="#edge-coin" x="1128" y="852" width="96" height="16"/></g>
   <g transform="translate(250 100) scale(1.1)" opacity="1.0"><use href="#spark" class="tw" style="animation-delay:0s"/></g>
   <g transform="translate(420 560) scale(0.8)" opacity="1.0"><use href="#spark" class="tw" style="animation-delay:1.2s"/></g>
   <g transform="translate(60 330) scale(0.7)" opacity="1.0"><use href="#spark" class="tw" style="animation-delay:2.4s"/></g>
