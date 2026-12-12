@@ -39,13 +39,10 @@ export interface StageConfig {
   /** Lets http://localhost:3000 complete sign-in (for `next dev` against this stage). */
   allowLocalhost: boolean;
   /**
-   * Which model reads receipts. Bedrock needs an inference profile and the model it routes to (for
-   * IAM). Anthropic calls api.anthropic.com directly with a key stored as `anthropicApiKey` in the
-   * Secrets Manager secret above (see docs/anthropic-api.md).
+   * Anthropic model that reads receipts. The API key is stored as `anthropicApiKey` in the Secrets
+   * Manager secret above (see docs/anthropic-api.md).
    */
-  receiptModel:
-    | { provider: "bedrock"; inferenceProfileId: string; foundationModelId: string }
-    | { provider: "anthropic"; modelId: string };
+  receiptModelId: string;
   dailyScanLimit: number;
   /** Move receipt images to S3 Standard-IA after this many days. */
   receiptsInfrequentAccessAfterDays: number;
@@ -62,11 +59,7 @@ export interface StageConfig {
 /** Microsoft's fixed tenant ID for personal accounts ("consumers"). */
 export const MICROSOFT_CONSUMERS_TENANT = "9188040d-6c67-4c5b-b112-36a304b66dad";
 
-const NOVA_2_LITE = {
-  provider: "bedrock" as const,
-  inferenceProfileId: "us.amazon.nova-2-lite-v1:0",
-  foundationModelId: "amazon.nova-2-lite-v1:0",
-};
+const RECEIPT_MODEL_ID = "claude-haiku-5-5";
 
 export const STAGES: Record<string, StageConfig> = {
   dev: {
@@ -82,8 +75,7 @@ export const STAGES: Record<string, StageConfig> = {
     idpSecretName: "coinoisseur/dev/idp",
     turnstile: { siteKey: "0x4AAAAAAGjdkjsvVD5VDD6I" },
     allowLocalhost: true,
-    // Bedrock is blocked on this AWS account for now, so dev reads receipts through Anthropic's API.
-    receiptModel: { provider: "anthropic", modelId: "claude-haiku-5-5" },
+    receiptModelId: RECEIPT_MODEL_ID,
     dailyScanLimit: 50,
     receiptsInfrequentAccessAfterDays: 90,
     retainData: false,
@@ -96,7 +88,7 @@ export const STAGES: Record<string, StageConfig> = {
     identityProviders: {},
     idpSecretName: "coinoisseur/prod/idp",
     allowLocalhost: false,
-    receiptModel: NOVA_2_LITE,
+    receiptModelId: RECEIPT_MODEL_ID,
     dailyScanLimit: 50,
     receiptsInfrequentAccessAfterDays: 90,
     retainData: true,

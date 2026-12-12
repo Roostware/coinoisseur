@@ -5,7 +5,7 @@ const MAX_DIMENSION = 2000;
 /**
  * Shrinks a photo to at most 2000px on its longest side and re-encodes it as JPEG.
  * This keeps uploads small (cheaper storage, faster and cheaper OCR) and converts
- * formats the browser can decode (e.g. HEIC on Safari) into one Bedrock accepts.
+ * formats the browser can decode (e.g. HEIC on Safari) into one the model accepts.
  */
 export async function prepareReceiptImage(file: File): Promise<Blob> {
   let bitmap: ImageBitmap;

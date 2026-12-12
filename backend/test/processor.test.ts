@@ -1,5 +1,6 @@
 import type { SQSRecord } from "aws-lambda";
 import { describe, expect, it, vi } from "vitest";
+import { AnthropicApiError } from "../src/receipts/anthropic";
 import { TOOL_NAME } from "../src/receipts/extraction";
 import { handleSqsEvent, objectKeysFromSqsRecord, processReceiptKey, type ProcessorDeps } from "../src/receipts/processor";
 
@@ -9,10 +10,10 @@ const KEY = `receipts/${USER}/${RECEIPT}.jpg`;
 
 function toolResponse(input: unknown) {
   return {
-    output: { message: { role: "assistant", content: [{ toolUse: { toolUseId: "t", name: TOOL_NAME, input } }] } },
-    stopReason: "tool_use",
-    usage: { inputTokens: 10, outputTokens: 5, totalTokens: 15 },
-  } as never;
+    content: [{ type: "tool_use", id: "t", name: TOOL_NAME, input }],
+    stop_reason: "tool_use",
+    usage: { input_tokens: 10, output_tokens: 5 },
+  };
 }
 
 function deps(overrides: Partial<ProcessorDeps> = {}) {
@@ -25,7 +26,7 @@ function deps(overrides: Partial<ProcessorDeps> = {}) {
   const d: ProcessorDeps = {
     repo,
     storage: { read: vi.fn().mockResolvedValue({ bytes: new Uint8Array([1]), contentType: "image/jpeg" }) },
-    converse: vi.fn().mockResolvedValue(
+    send: vi.fn().mockResolvedValue(
       toolResponse({ isReceipt: true, merchant: "Shop", total: 10, suggestedCategory: "groceries" }),
     ),
     modelId: "model",
@@ -60,7 +61,7 @@ describe("processReceiptKey", () => {
     const { d, repo } = deps();
     repo.claimForProcessing.mockResolvedValueOnce(false);
     await processReceiptKey(d, KEY, 1);
-    expect(d.converse).not.toHaveBeenCalled();
+    expect(d.send).not.toHaveBeenCalled();
   });
 
   it("ignores keys outside the receipts layout", async () => {
@@ -70,14 +71,22 @@ describe("processReceiptKey", () => {
   });
 
   it("marks non-receipts as failed without retrying", async () => {
-    const { d, repo } = deps({ converse: vi.fn().mockResolvedValue(toolResponse({ isReceipt: false })) });
+    const { d, repo } = deps({ send: vi.fn().mockResolvedValue(toolResponse({ isReceipt: false })) });
     await expect(processReceiptKey(d, KEY, 1)).resolves.toBeUndefined();
     expect(repo.markFailed).toHaveBeenCalledWith(USER, RECEIPT, expect.stringMatching(/receipt/i));
   });
 
+  it("marks the receipt failed straight away when the API rejects the request or the key", async () => {
+    for (const status of [400, 401]) {
+      const { d, repo } = deps({ send: vi.fn().mockRejectedValue(new AnthropicApiError(status, "rejected")) });
+      await expect(processReceiptKey(d, KEY, 1)).resolves.toBeUndefined();
+      expect(repo.markFailed).toHaveBeenCalledTimes(1);
+    }
+  });
+
   it("rethrows transient errors for SQS to retry, and marks failed on the last attempt", async () => {
-    const throttled = Object.assign(new Error("slow down"), { name: "ThrottlingException" });
-    const { d, repo } = deps({ converse: vi.fn().mockRejectedValue(throttled) });
+    const throttled = new AnthropicApiError(429, "slow down");
+    const { d, repo } = deps({ send: vi.fn().mockRejectedValue(throttled) });
     await expect(processReceiptKey(d, KEY, 1)).rejects.toThrow("slow down");
     expect(repo.markFailed).not.toHaveBeenCalled();
     await expect(processReceiptKey(d, KEY, 3)).rejects.toThrow("slow down");
@@ -94,7 +103,7 @@ describe("SQS handling", () => {
   });
 
   it("reports failed messages as partial batch failures", async () => {
-    const { d } = deps({ converse: vi.fn().mockRejectedValue(new Error("boom")) });
+    const { d } = deps({ send: vi.fn().mockRejectedValue(new Error("boom")) });
     const res = await handleSqsEvent(d, {
       Records: [sqsRecord({ Records: [{ s3: { object: { key: KEY } } }] })],
     });

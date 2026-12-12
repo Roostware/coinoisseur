@@ -1,111 +1,55 @@
-import type { ContentBlock, ConverseCommandInput, ConverseCommandOutput } from "@aws-sdk/client-bedrock-runtime";
-
 export const ANTHROPIC_MESSAGES_URL = "https://api.anthropic.com/v1/messages";
 const ANTHROPIC_VERSION = "2023-06-01";
 const REQUEST_TIMEOUT_MS = 45_000;
 
 type FetchFn = typeof fetch;
 
-interface AnthropicBlock {
-  type: string;
-  text?: string;
-  name?: string;
-  input?: unknown;
+export type ImageMediaType = "image/jpeg" | "image/png" | "image/webp";
+
+/** The parts of the Messages API request this app uses. */
+export interface MessagesRequest {
+  model: string;
+  max_tokens: number;
+  temperature: number;
+  system: string;
+  messages: Array<{
+    role: "user";
+    content: Array<
+      | { type: "text"; text: string }
+      | { type: "image"; source: { type: "base64"; media_type: ImageMediaType; data: string } }
+    >;
+  }>;
+  tools: Array<{ name: string; description: string; input_schema: unknown }>;
+  tool_choice: { type: "tool"; name: string };
 }
 
-interface AnthropicResponse {
-  content?: AnthropicBlock[];
+/** The parts of the Messages API response this app reads. */
+export interface MessagesResponse {
+  content?: Array<{ type: string; text?: string; name?: string; input?: unknown }>;
   stop_reason?: string | null;
   usage?: { input_tokens?: number; output_tokens?: number };
 }
 
-/**
- * Error names match the ones the processor already treats as permanent (a bad request or a
- * rejected key will not succeed on retry) or retryable (rate limits, overload, outages).
- */
+/** A non-2xx answer from the API. Bad requests and rejected keys will not succeed on retry. */
 export class AnthropicApiError extends Error {
+  readonly permanent: boolean;
   constructor(
     readonly status: number,
     message: string,
   ) {
     super(message);
-    this.name =
-      status === 400 || status === 413 || status === 422 || status === 404
-        ? "ValidationException"
-        : status === 401 || status === 403
-          ? "AccessDeniedException"
-          : status === 429
-            ? "ThrottlingException"
-            : "ServiceUnavailableException";
+    this.name = "AnthropicApiError";
+    // 429 (rate limit), 5xx and 529 (overloaded) are worth retrying; the rest are not.
+    this.permanent = [400, 401, 403, 404, 413, 422].includes(status);
   }
 }
 
-/** Maps the Bedrock Converse request the extraction code builds onto the Anthropic Messages API. */
-export function toMessagesRequest(input: ConverseCommandInput): Record<string, unknown> {
-  const tools = input.toolConfig?.tools ?? [];
-  const choice = input.toolConfig?.toolChoice?.tool?.name;
-  return {
-    model: input.modelId,
-    max_tokens: input.inferenceConfig?.maxTokens ?? 2048,
-    ...(input.inferenceConfig?.temperature !== undefined ? { temperature: input.inferenceConfig.temperature } : {}),
-    system: (input.system ?? []).map((s) => s.text ?? "").join("\n"),
-    messages: (input.messages ?? []).map((m) => ({
-      role: m.role,
-      content: (m.content ?? []).map((block) => {
-        if (block.image?.source?.bytes) {
-          return {
-            type: "image",
-            source: {
-              type: "base64",
-              media_type: `image/${block.image.format}`,
-              data: Buffer.from(block.image.source.bytes).toString("base64"),
-            },
-          };
-        }
-        return { type: "text", text: block.text ?? "" };
-      }),
-    })),
-    tools: tools.map((t) => ({
-      name: t.toolSpec?.name,
-      description: t.toolSpec?.description,
-      input_schema: t.toolSpec?.inputSchema?.json,
-    })),
-    ...(choice ? { tool_choice: { type: "tool", name: choice } } : {}),
-  };
-}
-
-/** Maps the Messages API response back to the shape `extractToolInput` and the usage log expect. */
-export function toConverseOutput(res: AnthropicResponse): ConverseCommandOutput {
-  return {
-    output: {
-      message: {
-        role: "assistant",
-        content: (res.content ?? []).flatMap((b): ContentBlock[] =>
-          b.type === "tool_use" && b.name
-            ? [{ toolUse: { toolUseId: "", name: b.name, input: b.input as never } }]
-            : b.type === "text" && b.text
-              ? [{ text: b.text }]
-              : [],
-        ),
-      },
-    },
-    stopReason: (res.stop_reason ?? "end_turn") as never,
-    usage: {
-      inputTokens: res.usage?.input_tokens ?? 0,
-      outputTokens: res.usage?.output_tokens ?? 0,
-      totalTokens: (res.usage?.input_tokens ?? 0) + (res.usage?.output_tokens ?? 0),
-    },
-    metrics: { latencyMs: 0 },
-    $metadata: {},
-  };
-}
-
 /**
- * A drop-in replacement for Bedrock's Converse call that talks to Anthropic's API directly.
- * `getApiKey` is called per request (callers cache it), and the key is only ever sent as a header.
+ * Calls Anthropic's Messages API. `getApiKey` is called per request (callers cache it), and the
+ * key is only ever sent as a header, never logged or put in an error message.
  */
-export function createAnthropicConverse(getApiKey: () => Promise<string>, fetchFn: FetchFn = fetch) {
-  return async (input: ConverseCommandInput): Promise<ConverseCommandOutput> => {
+export function createAnthropicClient(getApiKey: () => Promise<string>, fetchFn: FetchFn = fetch) {
+  return async (request: MessagesRequest): Promise<MessagesResponse> => {
     const res = await fetchFn(ANTHROPIC_MESSAGES_URL, {
       method: "POST",
       headers: {
@@ -113,7 +57,7 @@ export function createAnthropicConverse(getApiKey: () => Promise<string>, fetchF
         "x-api-key": await getApiKey(),
         "anthropic-version": ANTHROPIC_VERSION,
       },
-      body: JSON.stringify(toMessagesRequest(input)),
+      body: JSON.stringify(request),
       signal: AbortSignal.timeout(REQUEST_TIMEOUT_MS),
     });
     if (!res.ok) {
@@ -126,6 +70,6 @@ export function createAnthropicConverse(getApiKey: () => Promise<string>, fetchF
       }
       throw new AnthropicApiError(res.status, `Anthropic API ${res.status}${detail ? ` (${detail})` : ""}`);
     }
-    return toConverseOutput((await res.json()) as AnthropicResponse);
+    return (await res.json()) as MessagesResponse;
   };
 }

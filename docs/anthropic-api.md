@@ -1,21 +1,15 @@
 # Reading receipts with Anthropic's API
 
-Each stage chooses which model reads receipts with `receiptModel` in `infra/lib/config.ts`:
+The receipt processor Lambda sends each photo to Anthropic's Messages API and gets the receipt back
+as structured data (a forced `record_receipt` tool call). The model is `receiptModelId` in
+`infra/lib/config.ts` (currently `claude-haiku-5-5`), and it applies to every stage.
 
-```ts
-receiptModel: { provider: "anthropic", modelId: "claude-haiku-5-5" },       // Anthropic's API
-receiptModel: { provider: "bedrock", inferenceProfileId: "...", foundationModelId: "..." }, // Amazon Bedrock
-```
-
-The dev stage uses Anthropic while Bedrock is unavailable on the AWS account. Switching back is a
-config change and a deploy. Nothing else in the app depends on the provider.
-
-## One-time setup (Anthropic provider)
+## One-time setup (per stage)
 
 1. Create an API key at <https://console.anthropic.com> (Settings, API keys), and add billing.
    Set a monthly spend limit there too.
-2. Add the key to the stage's existing Secrets Manager secret (`coinoisseur/dev/idp`) as a new
-   field named `anthropicApiKey`:
+2. Add the key to the stage's existing Secrets Manager secret (`coinoisseur/dev/idp`, and
+   `coinoisseur/prod/idp` for prod) as a new field named `anthropicApiKey`:
    * AWS console, Secrets Manager, open the secret, **Retrieve secret value**, **Edit**.
    * Under **Key/value**, choose **Add row**. Key `anthropicApiKey`, value is the key.
    * Leave the other rows (`googleClientSecret`, `turnstileSecretKey`) as they are, then **Save**.
@@ -26,16 +20,17 @@ processor reads it from Secrets Manager on its first receipt and keeps it for th
 container. To rotate it, change the secret value; running containers pick it up as they recycle,
 or redeploy to force it.
 
-## What changes for users
+Use a separate key for prod so the two can be revoked and limited independently.
 
-Receipt photos are sent to Anthropic's API instead of staying inside AWS. The site's FAQ and
-privacy section say so. If you switch back to Bedrock, restore that wording in
-`src/components/landing/Faq.tsx` and `Trust.tsx`.
+## What it means for users
+
+Receipt photos are sent to Anthropic's API rather than staying inside AWS. The FAQ
+(`src/components/landing/Faq.tsx`) and privacy section (`Trust.tsx`) say so.
 
 ## Checking it works
 
 Upload a receipt on the dev site. In CloudWatch Logs for the processor function, a successful scan
 logs `Receipt processed` with `inputTokens` and `outputTokens`. Failures log `Receipt processing
 error` with the HTTP status from Anthropic (for example 401 for a wrong key, 429 for rate limits).
-Bad requests and rejected keys are marked failed straight away; rate limits and outages are retried
-through the queue.
+Bad requests and rejected keys mark the receipt failed straight away; rate limits and outages are
+retried through the queue (3 attempts, then the dead-letter queue and its alarm).

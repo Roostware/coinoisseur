@@ -4,17 +4,10 @@ import { beforeAll, describe, expect, it } from "vitest";
 import { getStageConfig, type StageConfig } from "../lib/config";
 import { CoinoisseurStack } from "../lib/coinoisseur-stack";
 
-/** The existing tests assume Bedrock; the Anthropic provider has its own tests below. */
-const BEDROCK_MODEL: StageConfig["receiptModel"] = {
-  provider: "bedrock",
-  inferenceProfileId: "us.amazon.nova-2-lite-v1:0",
-  foundationModelId: "amazon.nova-2-lite-v1:0",
-};
-
 function synth(overrides: Partial<StageConfig> = {}): Template {
   const app = new App();
   const stack = new CoinoisseurStack(app, "Test", {
-    config: { ...getStageConfig("dev"), receiptModel: BEDROCK_MODEL, ...overrides },
+    config: { ...getStageConfig("dev"), ...overrides },
     env: { account: "123456789012", region: "us-east-1" },
   });
   return Template.fromStack(stack);
@@ -67,7 +60,8 @@ describe("CoinoisseurStack", () => {
       Environment: { Variables: Match.objectLike({ TURNSTILE_SECRET_NAME: "coinoisseur/dev/idp" }) },
     });
     const policies = Object.values(on.findResources("AWS::IAM::Policy")).map((p) => JSON.stringify(p));
-    expect(policies.filter((p) => p.includes("secretsmanager:GetSecretValue" ))).toHaveLength(1);
+    // One grant for the pre sign-up trigger (Turnstile) and one for the receipt processor (API key).
+    expect(policies.filter((p) => p.includes("secretsmanager:GetSecretValue"))).toHaveLength(2);
     // The secret value itself never appears in the template.
     expect(json).not.toContain("turnstileSecretKey");
   }, 60_000);
@@ -185,38 +179,21 @@ describe("CoinoisseurStack", () => {
     template.hasResourceProperties("AWS::CloudWatch::Alarm", { AlarmDescription: Match.stringLikeRegexp("all retries") });
   });
 
-  it("grants Bedrock access only to the configured profile and model", () => {
-    const policies = template.findResources("AWS::IAM::Policy");
-    const statements = Object.values(policies).flatMap(
-      (p) => (p as { Properties: { PolicyDocument: { Statement: Array<{ Action: unknown; Resource: unknown }> } } })
-        .Properties.PolicyDocument.Statement,
-    );
-    const bedrock = statements.filter((s) => JSON.stringify(s.Action).includes("bedrock:"));
-    expect(bedrock).toHaveLength(1);
-    expect(JSON.stringify(bedrock[0]!.Resource)).toContain("inference-profile/us.amazon.nova-2-lite-v1:0");
-    expect(JSON.stringify(bedrock[0]!.Resource)).toContain("foundation-model/amazon.nova-2-lite-v1:0");
-  });
-
-  it("can read receipts through Anthropic's API instead: no Bedrock grant, key read from Secrets Manager at runtime", () => {
-    const t = synth({ receiptModel: { provider: "anthropic", modelId: "claude-haiku-5-5" } });
-    const json = JSON.stringify(t.toJSON());
-    expect(json).not.toContain("bedrock:InvokeModel");
-    t.hasResourceProperties("AWS::Lambda::Function", {
+  it("reads receipts through Anthropic: key read from Secrets Manager at runtime, no AWS model grant", () => {
+    const json = JSON.stringify(template.toJSON());
+    expect(json).not.toContain("bedrock");
+    template.hasResourceProperties("AWS::Lambda::Function", {
       Environment: {
-        Variables: Match.objectLike({
-          MODEL_PROVIDER: "anthropic",
-          MODEL_ID: "claude-haiku-5-5",
-          ANTHROPIC_SECRET_NAME: "coinoisseur/dev/idp",
-        }),
+        Variables: Match.objectLike({ MODEL_ID: "claude-haiku-5-5", ANTHROPIC_SECRET_NAME: "coinoisseur/dev/idp" }),
       },
     });
     // The processor and the pre sign-up trigger each get a read grant on the stage secret.
-    const grants = Object.values(t.findResources("AWS::IAM::Policy")).filter((p) =>
+    const grants = Object.values(template.findResources("AWS::IAM::Policy")).filter((p) =>
       JSON.stringify(p).includes("secretsmanager:GetSecretValue"),
     );
     expect(grants.length).toBeGreaterThanOrEqual(2);
     expect(json).not.toContain("anthropicApiKey");
-  }, 60_000);
+  });
 
   it("synthesizes without identity providers (before the provider apps exist)", () => {
     const t = synth({ identityProviders: {} });

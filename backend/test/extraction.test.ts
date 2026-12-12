@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import {
-  buildConverseRequest,
+  buildMessagesRequest,
   extractToolInput,
   matchCategory,
   NotAReceiptError,
@@ -50,38 +50,42 @@ describe("normalizeExtraction", () => {
   });
 });
 
-describe("Converse request and response", () => {
-  it("forces the tool, sets maxTokens and sends the image", () => {
-    const req = buildConverseRequest({
-      modelId: "us.amazon.nova-2-lite-v1:0",
+describe("Messages request and response", () => {
+  const build = () =>
+    buildMessagesRequest({
+      modelId: "claude-haiku-5-5",
       image: new Uint8Array([1, 2, 3]),
-      contentType: "image/jpeg",
+      contentType: "image/png",
       categoryNames: ["Groceries", "Dining"],
     });
-    expect(req.inferenceConfig?.maxTokens).toBeGreaterThan(0);
-    expect(req.toolConfig?.toolChoice).toEqual({ tool: { name: TOOL_NAME } });
-    expect(req.messages?.[0]?.content?.[0]?.image?.format).toBe("jpeg");
+
+  it("forces the tool, sets max_tokens and sends the image as base64", () => {
+    const req = build();
+    expect(req.model).toBe("claude-haiku-5-5");
+    expect(req.max_tokens).toBeGreaterThan(0);
+    expect(req.temperature).toBe(0);
+    expect(req.system).toContain("record_receipt");
+    expect(req.tool_choice).toEqual({ type: "tool", name: TOOL_NAME });
+    expect(req.tools[0]?.name).toBe(TOOL_NAME);
+    expect((req.tools[0]?.input_schema as { required: string[] }).required).toEqual(["isReceipt"]);
+    const [image, text] = req.messages[0]!.content;
+    expect(image).toEqual({ type: "image", source: { type: "base64", media_type: "image/png", data: "AQID" } });
+    expect(text).toMatchObject({ type: "text" });
+    expect(JSON.stringify(text)).toContain("Groceries, Dining");
   });
 
   it("rejects unsupported image types", () => {
     expect(() =>
-      buildConverseRequest({ modelId: "m", image: new Uint8Array(), contentType: "image/gif", categoryNames: [] }),
+      buildMessagesRequest({ modelId: "m", image: new Uint8Array(), contentType: "image/gif", categoryNames: [] }),
     ).toThrow();
   });
 
   it("reads the tool input, falling back to JSON text", () => {
     expect(
-      extractToolInput({
-        output: { message: { role: "assistant", content: [{ toolUse: { toolUseId: "1", name: TOOL_NAME, input: { isReceipt: true } } }] } },
-        stopReason: "tool_use",
-      } as never),
+      extractToolInput({ content: [{ type: "tool_use", name: TOOL_NAME, input: { isReceipt: true } }], stop_reason: "tool_use" }),
     ).toEqual({ isReceipt: true });
-    expect(
-      extractToolInput({
-        output: { message: { role: "assistant", content: [{ text: 'Here: {"isReceipt": false}' }] } },
-      } as never),
-    ).toEqual({ isReceipt: false });
-    expect(() => extractToolInput({ output: { message: { role: "assistant", content: [] } } } as never)).toThrow();
+    expect(extractToolInput({ content: [{ type: "text", text: 'Here: {"isReceipt": false}' }] })).toEqual({ isReceipt: false });
+    expect(() => extractToolInput({ content: [], stop_reason: "max_tokens" })).toThrow(/max_tokens/);
   });
 
   it("matches suggested categories case-insensitively", () => {

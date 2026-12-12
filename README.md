@@ -16,7 +16,7 @@ monthly category budgets. Serverless on AWS, pay-per-use, no servers or VPC to m
                                                        Apple, Microsoft)
  Browser ── presigned POST ──► S3 receipts/{userId}/{receiptId}.jpg
                                    └─ ObjectCreated ─► SQS (+ DLQ) ─► Lambda "Processor"
-                                                                        └─ Bedrock (Nova 2 Lite) or Anthropic API
+                                                                        └─ Anthropic API (Claude Haiku 5.5)
                                                                            → DSQL
 ```
 
@@ -46,7 +46,7 @@ monthly category budgets. Serverless on AWS, pay-per-use, no servers or VPC to m
 | `src/` | Next.js frontend (static export; data fetched in the browser with SWR) |
 | `shared/types.ts` | API types shared by frontend and backend |
 | `backend/src/app.ts` | API + auth routes (Hono) |
-| `backend/src/receipts/` | S3 key layout, receipt extraction (Bedrock or Anthropic), SQS processor |
+| `backend/src/receipts/` | S3 key layout, receipt extraction (Anthropic API), SQS processor |
 | `backend/migrations/` | DSQL schema (one DDL per statement, no foreign keys, `CREATE INDEX ASYNC`) |
 | `backend/scripts/migrate.ts` | Applies migrations and the least-privilege DB grants |
 | `infra/` | AWS CDK app (`infra/lib/coinoisseur-stack.ts`, per-stage settings in `infra/lib/config.ts`) |
@@ -135,7 +135,7 @@ cookies on `http://localhost`; Safari does not.
 ## Costs
 
 Everything is pay-per-use. At low traffic, the main cost is the model that reads receipts: roughly
-a fraction of a cent per receipt, with Nova 2 Lite on Bedrock or Claude Haiku 5.5 through
-Anthropic's API (the dev stage). Choose the provider and model in `infra/lib/config.ts`
-(`receiptModel`; see [docs/anthropic-api.md](docs/anthropic-api.md)). Aurora DSQL, DynamoDB,
+a twentieth of a cent per receipt with Claude Haiku 5.5 through Anthropic's API (billed by
+Anthropic, not AWS). Change the model in `infra/lib/config.ts` (`receiptModelId`; see
+[docs/anthropic-api.md](docs/anthropic-api.md)). Aurora DSQL, DynamoDB,
 Lambda, Cognito (Essentials) and S3 have free allowances that cover early usage.

@@ -113,5 +113,5 @@ export interface SignUpResult {
 
 export const ALLOWED_UPLOAD_TYPES = ["image/jpeg", "image/png", "image/webp"] as const;
 export type UploadContentType = (typeof ALLOWED_UPLOAD_TYPES)[number];
-/** Bedrock's per-image limit is 3.75 MB; the browser shrinks images well below this. */
+/** Anthropic's per-image limit is 5 MB; the browser shrinks images well below this. */
 export const MAX_UPLOAD_BYTES = 3_500_000;

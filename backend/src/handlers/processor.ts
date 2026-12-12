@@ -1,11 +1,10 @@
-import { BedrockRuntimeClient, ConverseCommand } from "@aws-sdk/client-bedrock-runtime";
 import { GetSecretValueCommand, SecretsManagerClient } from "@aws-sdk/client-secrets-manager";
 import type { SQSEvent } from "aws-lambda";
 import { processorEnv } from "../config";
 import { Repo } from "../data/repo";
 import { DsqlDb } from "../lib/db";
 import { S3ReceiptStorage } from "../lib/storage";
-import { createAnthropicConverse } from "../receipts/anthropic";
+import { createAnthropicClient } from "../receipts/anthropic";
 import { handleSqsEvent, type ProcessorDeps } from "../receipts/processor";
 
 const env = processorEnv();
@@ -31,16 +30,10 @@ function loadAnthropicKey(): Promise<string> {
   return anthropicKey;
 }
 
-function makeConverse(): ProcessorDeps["converse"] {
-  if (env.modelProvider === "anthropic") return createAnthropicConverse(loadAnthropicKey);
-  const bedrock = new BedrockRuntimeClient({ maxAttempts: 4, retryMode: "adaptive" });
-  return (input) => bedrock.send(new ConverseCommand(input));
-}
-
 const deps: ProcessorDeps = {
   repo: new Repo(db),
   storage: new S3ReceiptStorage(env.receiptsBucket),
-  converse: makeConverse(),
+  send: createAnthropicClient(loadAnthropicKey),
   modelId: env.modelId,
   maxAttempts: Number(process.env.MAX_ATTEMPTS ?? "3"),
   log: (msg: string, data?: Record<string, unknown>) => console.log(JSON.stringify({ level: "info", msg, ...data })),
