@@ -9,7 +9,7 @@ import { AppShell } from "@/components/AppShell";
 import { StatusBadge } from "@/components/StatusBadge";
 import { AlertIcon, ChevronLeftIcon, CloseIcon, PlusIcon, TrashIcon } from "@/components/landing/Icons";
 import { api, fetcher } from "@/lib/api";
-import { centsToInput, formatCents, parseMoney } from "@/lib/format";
+import { centsToInput, formatCents, formatDate, parseMoney } from "@/lib/format";
 
 interface ItemDraft {
   description: string;
@@ -26,7 +26,113 @@ function Field({ label, children }: { label: string; children: React.ReactNode }
   );
 }
 
-function ReceiptEditor({ receipt, categories, onSaved }: { receipt: Receipt; categories: Category[]; onSaved: () => void }) {
+function Row({ label, value }: { label: string; value: string }) {
+  return (
+    <div>
+      <dt className="mg-eyebrow">{label}</dt>
+      <dd className="mt-1.5 min-h-[24px] text-[15px] leading-6 tabular-nums">{value || "—"}</dd>
+    </div>
+  );
+}
+
+/** Read-only summary of a receipt, with the way into editing it. */
+function ReceiptDetails({
+  receipt,
+  categories,
+  saved,
+  onEdit,
+}: {
+  receipt: Receipt;
+  categories: Category[];
+  saved: boolean;
+  onEdit: () => void;
+}) {
+  const router = useRouter();
+  const category = categories.find((c) => c.id === receipt.categoryId)?.name ?? "Uncategorized";
+
+  async function remove() {
+    if (!window.confirm("Delete this receipt and its photo?")) return;
+    await api(`/api/receipts/${receipt.id}`, { method: "DELETE" });
+    router.push("/receipts/");
+  }
+
+  return (
+    <div className="space-y-6">
+      <dl className="space-y-6">
+        <Row label="Merchant" value={receipt.merchant ?? ""} />
+        <div className="grid grid-cols-2 gap-4">
+          <Row label="Date" value={receipt.purchaseDate ? formatDate(receipt.purchaseDate) : ""} />
+          <Row label="Category" value={category} />
+          <Row label={`Total (${receipt.currency})`} value={receipt.totalCents === null ? "" : formatCents(receipt.totalCents, receipt.currency)} />
+          <Row label="Tax" value={receipt.taxCents === null ? "" : formatCents(receipt.taxCents, receipt.currency)} />
+        </div>
+      </dl>
+
+      <section aria-labelledby="items-heading">
+        <h2 id="items-heading" className="mg-eyebrow">
+          Items
+        </h2>
+        {receipt.items.length === 0 ? (
+          <p className="mt-2 text-sm text-mg-muted">No items.</p>
+        ) : (
+          <table className="mt-2 w-full text-left text-sm leading-5">
+            <thead>
+              <tr className="text-xs leading-4 text-mg-label">
+                <th scope="col" className="py-1 pr-2 font-normal">Description</th>
+                <th scope="col" className="w-14 py-1 pr-2 text-right font-normal">Qty</th>
+                <th scope="col" className="w-24 py-1 text-right font-normal">Amount</th>
+              </tr>
+            </thead>
+            <tbody>
+              {receipt.items.map((item, idx) => (
+                <tr key={idx} className="border-t border-mg-border">
+                  <td className="py-2 pr-2">{item.description}</td>
+                  <td className="py-2 pr-2 text-right tabular-nums">{item.quantity ?? ""}</td>
+                  <td className="py-2 text-right tabular-nums">{formatCents(item.amountCents, receipt.currency)}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        )}
+      </section>
+
+      {receipt.notes && (
+        <div>
+          <p className="mg-eyebrow">Notes</p>
+          <p className="mt-1.5 whitespace-pre-wrap text-[15px] leading-6">{receipt.notes}</p>
+        </div>
+      )}
+
+      <div className="flex flex-wrap items-center gap-3 border-t border-mg-border pt-5">
+        <button type="button" onClick={onEdit} className="mg-btn mg-btn-primary">
+          Edit
+        </button>
+        <button type="button" onClick={() => void remove()} className="mg-btn mg-btn-ghost">
+          <TrashIcon size={16} />
+          Delete
+        </button>
+        {saved && (
+          <span role="status" className="flex items-center gap-2 text-[13px] leading-[18px] text-mg-ink-2">
+            <span className="size-2 rounded-full bg-mg-gold" aria-hidden="true" />
+            Saved.
+          </span>
+        )}
+      </div>
+    </div>
+  );
+}
+
+function ReceiptEditor({
+  receipt,
+  categories,
+  onSaved,
+  onCancel,
+}: {
+  receipt: Receipt;
+  categories: Category[];
+  onSaved: () => void;
+  onCancel: () => void;
+}) {
   const router = useRouter();
   const [merchant, setMerchant] = useState(receipt.merchant ?? "");
   const [date, setDate] = useState(receipt.purchaseDate ?? "");
@@ -75,7 +181,6 @@ function ReceiptEditor({ receipt, categories, onSaved }: { receipt: Receipt; cat
     setMessage(null);
     try {
       await api(`/api/receipts/${receipt.id}`, { method: "PATCH", body: update });
-      setMessage({ text: "Saved.", ok: true });
       onSaved();
     } catch (err) {
       setMessage({ text: err instanceof Error ? err.message : "Save failed.", ok: false });
@@ -166,6 +271,9 @@ function ReceiptEditor({ receipt, categories, onSaved }: { receipt: Receipt; cat
         <button type="submit" disabled={saving} className="mg-btn mg-btn-primary disabled:opacity-60">
           {saving ? "Saving…" : "Save changes"}
         </button>
+        <button type="button" onClick={onCancel} disabled={saving} className="mg-btn mg-btn-quiet">
+          Cancel
+        </button>
         <button type="button" onClick={() => void remove()} className="mg-btn mg-btn-ghost">
           <TrashIcon size={16} />
           Delete
@@ -178,6 +286,37 @@ function ReceiptEditor({ receipt, categories, onSaved }: { receipt: Receipt; cat
         )}
       </div>
     </form>
+  );
+}
+
+/** Read-only once a receipt was read successfully; straight to editing when there is nothing to show. */
+function ReceiptBody({ receipt, categories, onSaved }: { receipt: Receipt; categories: Category[]; onSaved: () => void }) {
+  const [editing, setEditing] = useState(receipt.status !== "PROCESSED");
+  const [saved, setSaved] = useState(false);
+  if (editing) {
+    return (
+      <ReceiptEditor
+        receipt={receipt}
+        categories={categories}
+        onCancel={() => setEditing(false)}
+        onSaved={() => {
+          setSaved(true);
+          setEditing(false);
+          onSaved();
+        }}
+      />
+    );
+  }
+  return (
+    <ReceiptDetails
+      receipt={receipt}
+      categories={categories}
+      saved={saved}
+      onEdit={() => {
+        setSaved(false);
+        setEditing(true);
+      }}
+    />
   );
 }
 
@@ -248,8 +387,8 @@ function ReceiptView() {
             </p>
           )}
           {!busy && (
-            // Re-mount the editor when fresh data arrives after processing.
-            <ReceiptEditor
+            // Re-mount when fresh data arrives after processing, so it opens in the right mode.
+            <ReceiptBody
               key={`${receipt.id}-${receipt.status}`}
               receipt={receipt}
               categories={cats.categories}
