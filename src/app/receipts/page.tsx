@@ -6,11 +6,13 @@ import type { Category, ReceiptStatus, ReceiptSummary } from "../../../shared/ty
 import { AppShell } from "@/components/AppShell";
 import { ReceiptRows } from "@/components/dashboard/ReceiptRows";
 import { UploadZone } from "@/components/ReceiptUploader";
-import { SearchIcon } from "@/components/landing/Icons";
+import { ChevronLeftIcon, ChevronRightIcon, SearchIcon } from "@/components/landing/Icons";
 import { fetcher } from "@/lib/api";
-import { formatCents } from "@/lib/format";
+import { currentMonth, formatCents, monthLabel, shiftMonth } from "@/lib/format";
 
 export default function ReceiptsPage() {
+  const thisMonth = currentMonth();
+  // "" means all time (the latest receipts across every month).
   const [month, setMonth] = useState("");
   const [query, setQuery] = useState("");
   const [category, setCategory] = useState<string | null>(null);
@@ -46,15 +48,36 @@ export default function ReceiptsPage() {
                 {data ? `${shown.length} ${shown.length === 1 ? "receipt" : "receipts"} · ${formatCents(total)}` : "Loading…"}
               </p>
             </div>
-            <label className="flex items-center gap-3 text-[13px] leading-[18px] text-mg-muted">
-              Month
-              <input
-                type="month"
-                value={month}
-                onChange={(e) => setMonth(e.target.value)}
-                className="mg-input w-auto [color-scheme:dark]"
-              />
-            </label>
+            <div className="flex items-center gap-2">
+              <button type="button" className="mg-chip mg-focus" aria-pressed={month === ""} onClick={() => setMonth("")}>
+                All time
+              </button>
+              <div className="flex items-center rounded-mg-md bg-mg-bg p-[3px]" role="group" aria-label="Month">
+                <button
+                  type="button"
+                  className="mg-icon-btn min-h-[38px]! min-w-[38px]!"
+                  onClick={() => setMonth(shiftMonth(month || thisMonth, month ? -1 : 0))}
+                  aria-label="Previous month"
+                >
+                  <ChevronLeftIcon size={18} />
+                </button>
+                <span
+                  className={`min-w-[132px] text-center text-sm font-medium leading-5 ${month ? "text-mg-ink" : "text-mg-label"}`}
+                  aria-live="polite"
+                >
+                  {month ? monthLabel(month) : "Pick a month"}
+                </span>
+                <button
+                  type="button"
+                  className="mg-icon-btn min-h-[38px]! min-w-[38px]! disabled:opacity-35"
+                  disabled={month === "" || month >= thisMonth}
+                  onClick={() => setMonth(shiftMonth(month, 1))}
+                  aria-label="Next month"
+                >
+                  <ChevronRightIcon size={18} />
+                </button>
+              </div>
+            </div>
           </div>
 
           <div className="mt-6 flex flex-col gap-3 sm:flex-row sm:items-center">
