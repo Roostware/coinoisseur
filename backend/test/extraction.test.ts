@@ -63,7 +63,8 @@ describe("Messages request and response", () => {
     const req = build();
     expect(req.model).toBe("claude-haiku-5-5");
     expect(req.max_tokens).toBeGreaterThan(0);
-    expect(req.temperature).toBe(0);
+    // Newer models reject `temperature` outright (HTTP 400), so it must not be sent.
+    expect(req).not.toHaveProperty("temperature");
     expect(req.system).toContain("record_receipt");
     expect(req.tool_choice).toEqual({ type: "tool", name: TOOL_NAME });
     expect(req.tools[0]?.name).toBe(TOOL_NAME);
