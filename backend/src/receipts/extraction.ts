@@ -96,7 +96,6 @@ export function buildMessagesRequest(input: {
   return {
     model: input.modelId,
     max_tokens: 2048,
-    temperature: 0,
     system: SYSTEM_PROMPT,
     messages: [
       {

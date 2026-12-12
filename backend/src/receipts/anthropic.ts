@@ -10,7 +10,6 @@ export type ImageMediaType = "image/jpeg" | "image/png" | "image/webp";
 export interface MessagesRequest {
   model: string;
   max_tokens: number;
-  temperature: number;
   system: string;
   messages: Array<{
     role: "user";

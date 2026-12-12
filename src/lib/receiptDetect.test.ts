@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
-import { detectReceipt, MIN_SHARPNESS, sharpness, StabilityTracker, toGray, type Detection } from "./receiptDetect.ts";
+import { detectReceipt, MIN_SHARPNESS, sharpness, StabilityTracker, toGray, type Box, type Detection } from "./receiptDetect.ts";
 
 /** A synthetic camera frame: a gray surface with shapes drawn on it. */
 class Frame {
@@ -31,6 +31,21 @@ class Frame {
         const ry = dx * Math.sin(a) + dy * Math.cos(a);
         if (Math.abs(rx) <= w / 2 && Math.abs(ry) <= h / 2) this.set(py * this.width + px, value);
       }
+    }
+    return this;
+  }
+
+  /** Adds deterministic grainy noise (like sensor noise or a textured surface). */
+  noise(std: number, seed = 1) {
+    let state = seed;
+    const rand = () => {
+      state = (state * 1664525 + 1013904223) >>> 0;
+      return state / 2 ** 32;
+    };
+    for (let i = 0; i < this.width * this.height; i++) {
+      // Sum of uniforms ~ normal.
+      const n = (rand() + rand() + rand() + rand() - 2) * std * 1.73;
+      for (let c = 0; c < 3; c++) this.data[i * 4 + c] = this.data[i * 4 + c]! + n;
     }
     return this;
   }
@@ -76,8 +91,8 @@ describe("detectReceipt", () => {
     assert.equal(detect(new Frame(128, 96, 55).rect(34, 6, 60, 84, 215)), null);
   });
 
-  it("ignores a low-contrast scene", () => {
-    assert.equal(detect(new Frame(128, 96, 150).rect(34, 6, 60, 84, 172).text(34, 6, 60, 84, 140)), null);
+  it("ignores a low-contrast sheet with no print on it", () => {
+    assert.equal(detect(new Frame(128, 96, 150).rect(34, 6, 60, 84, 172)), null);
   });
 
   it("ignores a plain wall, a bright table and darkness", () => {
@@ -92,10 +107,53 @@ describe("detectReceipt", () => {
     assert.equal(detect(receiptScene(128, 96, { x: 60, y: 4, w: 14, h: 88 })), null);
   });
 
-  it("ignores an irregular bright shape that isn't a rectangle", () => {
+  it("ignores an irregular bright shape with nothing printed on it", () => {
     const f = new Frame(128, 96, 55).rect(20, 8, 24, 80, 215).rect(20, 64, 88, 24, 215);
-    f.text(20, 8, 24, 80).text(20, 64, 88, 24);
     assert.equal(detect(f), null);
+  });
+});
+
+/** Overlap of two boxes (intersection over union), 0..1. */
+function iou(a: Box, b: Box): number {
+  const w = Math.max(0, Math.min(a.x + a.w, b.x + b.w) - Math.max(a.x, b.x));
+  const h = Math.max(0, Math.min(a.y + a.h, b.y + b.h) - Math.max(a.y, b.y));
+  const inter = w * h;
+  return inter / (a.w * a.h + b.w * b.h - inter);
+}
+
+describe("detectReceipt without a brightness difference (print only)", () => {
+  const W = 256;
+  const H = 192;
+  const truth = { x: 70 / W, y: 12 / H, w: 116 / W, h: 168 / H };
+  const onSurface = (surface: number, paper: number) =>
+    new Frame(W, H, surface).rect(70, 12, 116, 168, paper).text(70, 12, 116, 168).noise(4, 9);
+
+  it("finds a receipt on a white desk, where the paper is barely brighter than its surroundings", () => {
+    const d = detect(onSurface(214, 238));
+    assert.ok(d, "nothing found");
+    assert.ok(iou(d.box, truth) > 0.6, `box ${JSON.stringify(d.box)}`);
+  });
+
+  it("finds a receipt on a light wooden table", () => {
+    const d = detect(onSurface(190, 232));
+    assert.ok(d, "nothing found");
+    assert.ok(iou(d.box, truth) > 0.6, `box ${JSON.stringify(d.box)}`);
+  });
+
+  it("still finds it when the sheet is the same brightness as the table", () => {
+    const d = detect(onSurface(225, 225));
+    assert.ok(d, "nothing found");
+    assert.ok(iou(d.box, truth) > 0.5, `box ${JSON.stringify(d.box)}`);
+  });
+
+  it("does not take a bright wall or desk with grain on it for a receipt", () => {
+    assert.equal(detect(new Frame(W, H, 215).noise(10, 3)), null);
+    assert.equal(detect(new Frame(W, H, 120).noise(14, 5)), null);
+  });
+
+  it("does not take the outline of a plain sheet for print", () => {
+    assert.equal(detect(new Frame(W, H, 214).rect(70, 12, 116, 168, 240)), null);
+    assert.equal(detect(new Frame(W, H, 60).rect(70, 12, 116, 168, 230)), null);
   });
 });
 

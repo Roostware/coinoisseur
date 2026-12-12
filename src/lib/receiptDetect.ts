@@ -1,12 +1,18 @@
 /**
- * Finds a receipt in a camera frame without any ML model or library: a receipt is a large, bright,
- * roughly rectangular patch with printed marks on it, sitting on a darker surface. That is cheap
- * to check on a tiny copy of the frame, and the scanner only auto-captures once the same patch has
- * held still and in focus for a moment. Everything here is pure so it can be unit tested.
+ * Finds a receipt in a camera frame without any ML model or library. Two checks, tried in order:
+ *
+ * 1. A large, bright, roughly rectangular patch with printed marks on it, sitting on a darker
+ *    surface (the easy case, and precise about the paper's edges).
+ * 2. Failing that, the printed text itself: a compact region dense with small dark marks on a
+ *    lighter ground. That still works on a white desk, a light table or in a hand, where the paper
+ *    is not distinguishable from its surroundings by brightness alone.
+ *
+ * Both are cheap on a small copy of the frame, and the scanner only auto-captures once the same
+ * region has held still and in focus for a moment. Everything here is pure so it can be tested.
  */
 
 /** Width of the downscaled frame the scanner analyses; the height follows the aspect ratio. */
-export const ANALYSIS_WIDTH = 128;
+export const ANALYSIS_WIDTH = 256;
 
 /** A box in 0..1 coordinates of the frame. */
 export interface Box {
@@ -76,14 +82,29 @@ export const DETECT = {
   /** Share of the patch that is dark marks. A blank sheet has none; a dark blob has a lot. */
   minInk: 0.012,
   maxInk: 0.55,
+  /** A pixel counts as print when it is darker than this share of the paper's median brightness. */
+  markRatio: 0.82,
 } as const;
 
-/**
- * Looks for the receipt in one RGBA frame (already downscaled to about ANALYSIS_WIDTH wide).
- * Returns null when nothing receipt-like is in view.
- */
-export function detectReceipt(rgba: Uint8ClampedArray, width: number, height: number): Detection | null {
-  const gray = toGray(rgba, width, height);
+/** Averages integer-sized squares so the bright-patch check always works on about 128px across. */
+function shrinkTo128(gray: Uint8Array, width: number, height: number): { gray: Uint8Array; width: number; height: number } {
+  const f = Math.max(1, Math.floor(width / 128));
+  if (f === 1) return { gray, width, height };
+  const w = Math.floor(width / f);
+  const h = Math.floor(height / f);
+  const out = new Uint8Array(w * h);
+  for (let y = 0; y < h; y++) {
+    for (let x = 0; x < w; x++) {
+      let sum = 0;
+      for (let dy = 0; dy < f; dy++) for (let dx = 0; dx < f; dx++) sum += gray[(y * f + dy) * width + x * f + dx]!;
+      out[y * w + x] = Math.round(sum / (f * f));
+    }
+  }
+  return { gray: out, width: w, height: h };
+}
+
+/** Check 1: the largest bright, rectangular, printed patch. `gray` is about 128px across. */
+function detectBrightPatch(gray: Uint8Array, width: number, height: number): Detection | null {
   const { threshold, separation } = otsu(gray);
   if (separation < DETECT.minContrast) return null;
 
@@ -154,10 +175,162 @@ export function detectReceipt(rgba: Uint8ClampedArray, width: number, height: nu
   // A bright table or wall that fills the whole frame is not a receipt.
   if (bw >= width - 1 && bh >= height - 1) return null;
   if (Math.min(rowSpan, colSpan) / boxArea < DETECT.minRectangularity) return null;
-  const ink = (rowSpan - bestArea) / rowSpan;
+  // Print is judged against the paper's own brightness, so faint print under dim light still counts.
+  const paperHist = new Array<number>(256).fill(0);
+  for (let y = minY; y <= maxY; y++) {
+    for (let x = minX; x <= maxX; x++) if (label[y * width + x] === bestLabel) paperHist[gray[y * width + x]!]!++;
+  }
+  let seenPaper = 0;
+  let median = 0;
+  for (let t = 0; t < 256; t++) {
+    seenPaper += paperHist[t]!;
+    if (seenPaper * 2 >= bestArea) {
+      median = t;
+      break;
+    }
+  }
+  let marks = 0;
+  // The soft edge of the sheet is not print, so only look a couple of pixels inside it.
+  for (let y = minY + 2; y <= maxY - 2; y++) {
+    for (let x = rowMin[y]! + 2; x <= rowMax[y]! - 2; x++) if (gray[y * width + x]! < median * DETECT.markRatio) marks++;
+  }
+  const ink = Math.max((rowSpan - bestArea) / rowSpan, marks / rowSpan);
   if (ink < DETECT.minInk || ink > DETECT.maxInk) return null;
 
   return { box: { x: minX / width, y: minY / height, w: bw / width, h: bh / height }, coverage };
+}
+
+/** Check 2 tuning: the printed text itself, wherever it is. */
+export const TEXT = {
+  /** A mark is a thin stroke at least this much darker than the paper on both of its sides. */
+  inkDelta: 30,
+  /** The paper beside a stroke must be at least this bright: marks on a dark surface are texture. */
+  minPaperBrightness: 80,
+  /** How far to either side the "paper" is sampled, in analysis pixels (so strokes up to ~3px count). */
+  strokeReach: 2,
+  /** Block size in pixels (of the analysis frame) and the share of marks that makes a block "text". */
+  block: 8,
+  minBlockInk: 0.05,
+  maxBlockInk: 0.6,
+  minBlocks: 20,
+  minCoverage: 0.08,
+  maxCoverage: 0.95,
+  minSide: 0.18,
+  /** Share of the region's box that is text blocks. Print has gaps, but not that many. */
+  minFill: 0.25,
+  /** The paper extends past its print, so the outline is padded by this share of its size. */
+  pad: 0.05,
+} as const;
+
+/** Check 2: finds the densest compact cluster of printed marks. */
+function detectPrintedRegion(gray: Uint8Array, width: number, height: number): Detection | null {
+  const B = TEXT.block;
+  const K = TEXT.strokeReach;
+  const bw = Math.floor(width / B);
+  const bh = Math.floor(height / B);
+  if (bw < 4 || bh < 4) return null;
+
+  // A stroke pixel is darker than the pixels K away on both sides, horizontally or vertically. A
+  // plain edge (bright on one side only) is not a stroke, so object outlines don't count as print.
+  const ink = new Uint16Array(bw * bh);
+  const lim = (v: number, hi: number) => (v < 0 ? 0 : v > hi ? hi : v);
+  for (let y = 0; y < bh * B; y++) {
+    for (let x = 0; x < bw * B; x++) {
+      const g = gray[y * width + x]!;
+      const l = gray[y * width + lim(x - K, width - 1)]!;
+      const r = gray[y * width + lim(x + K, width - 1)]!;
+      const u = gray[lim(y - K, height - 1) * width + x]!;
+      const d = gray[lim(y + K, height - 1) * width + x]!;
+      const horizontal = Math.min(l, r);
+      const vertical = Math.min(u, d);
+      const edge = Math.max(horizontal, vertical);
+      const isStroke =
+        (g + TEXT.inkDelta < horizontal && horizontal >= TEXT.minPaperBrightness) ||
+        (g + TEXT.inkDelta < vertical && vertical >= TEXT.minPaperBrightness);
+      if (isStroke && edge >= TEXT.minPaperBrightness) ink[Math.floor(y / B) * bw + Math.floor(x / B)]!++;
+    }
+  }
+
+  const texty = new Uint8Array(bw * bh);
+  for (let i = 0; i < texty.length; i++) {
+    const d = ink[i]! / (B * B);
+    texty[i] = d >= TEXT.minBlockInk && d <= TEXT.maxBlockInk ? 1 : 0;
+  }
+
+  // Join neighbouring text blocks (gaps between words and lines) by growing each one by a block.
+  const grown = new Uint8Array(bw * bh);
+  for (let y = 0; y < bh; y++) {
+    for (let x = 0; x < bw; x++) {
+      if (!texty[y * bw + x]) continue;
+      for (let dy = -1; dy <= 1; dy++) {
+        for (let dx = -1; dx <= 1; dx++) {
+          const nx = x + dx;
+          const ny = y + dy;
+          if (nx >= 0 && nx < bw && ny >= 0 && ny < bh) grown[ny * bw + nx] = 1;
+        }
+      }
+    }
+  }
+
+  // The connected cluster holding the most text blocks.
+  const seen = new Uint8Array(bw * bh);
+  const stack: number[] = [];
+  let best: { count: number; minX: number; maxX: number; minY: number; maxY: number } | null = null;
+  for (let start = 0; start < grown.length; start++) {
+    if (!grown[start] || seen[start]) continue;
+    let count = 0;
+    let minX = bw;
+    let maxX = -1;
+    let minY = bh;
+    let maxY = -1;
+    seen[start] = 1;
+    stack.push(start);
+    while (stack.length > 0) {
+      const p = stack.pop()!;
+      const x = p % bw;
+      const y = (p - x) / bw;
+      if (texty[p]) {
+        count++;
+        if (x < minX) minX = x;
+        if (x > maxX) maxX = x;
+        if (y < minY) minY = y;
+        if (y > maxY) maxY = y;
+      }
+      for (const q of [x > 0 ? p - 1 : -1, x < bw - 1 ? p + 1 : -1, y > 0 ? p - bw : -1, y < bh - 1 ? p + bw : -1]) {
+        if (q >= 0 && grown[q] && !seen[q]) {
+          seen[q] = 1;
+          stack.push(q);
+        }
+      }
+    }
+    if (!best || count > best.count) best = { count, minX, maxX, minY, maxY };
+  }
+  if (!best || best.count < TEXT.minBlocks) return null;
+
+  const cols = best.maxX - best.minX + 1;
+  const rows = best.maxY - best.minY + 1;
+  const coverage = (cols * rows) / (bw * bh);
+  if (coverage < TEXT.minCoverage || coverage > TEXT.maxCoverage) return null;
+  if (cols / bw < TEXT.minSide || rows / bh < TEXT.minSide) return null;
+  if (best.count / (cols * rows) < TEXT.minFill) return null;
+
+  const px = cols * B * TEXT.pad;
+  const py = rows * B * TEXT.pad;
+  const x0 = Math.max(0, best.minX * B - px);
+  const y0 = Math.max(0, best.minY * B - py);
+  const x1 = Math.min(bw * B, (best.maxX + 1) * B + px);
+  const y1 = Math.min(bh * B, (best.maxY + 1) * B + py);
+  return { box: { x: x0 / (bw * B), y: y0 / (bh * B), w: (x1 - x0) / (bw * B), h: (y1 - y0) / (bh * B) }, coverage };
+}
+
+/**
+ * Looks for the receipt in one RGBA frame (about ANALYSIS_WIDTH wide). Returns null when nothing
+ * receipt-like is in view.
+ */
+export function detectReceipt(rgba: Uint8ClampedArray, width: number, height: number): Detection | null {
+  const gray = toGray(rgba, width, height);
+  const small = shrinkTo128(gray, width, height);
+  return detectBrightPatch(small.gray, small.width, small.height) ?? detectPrintedRegion(gray, width, height);
 }
 
 /**

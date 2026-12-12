@@ -84,8 +84,15 @@ export function ReceiptScanner({
     let cancelled = false;
     void (async () => {
       try {
+        // Ask for video shaped like the screen. A phone held upright otherwise gets a landscape
+        // stream, and the full-screen view shows only a narrow slice of it.
+        const portrait = window.matchMedia("(orientation: portrait)").matches;
         const stream = await navigator.mediaDevices.getUserMedia({
-          video: { facingMode: { ideal: "environment" }, width: { ideal: 1920 }, height: { ideal: 1080 } },
+          video: {
+            facingMode: { ideal: "environment" },
+            width: { ideal: portrait ? 1080 : 1920 },
+            height: { ideal: portrait ? 1920 : 1080 },
+          },
           audio: false,
         });
         if (cancelled) {
