@@ -1,11 +1,12 @@
 "use client";
 
 import { useRouter } from "next/navigation";
-import { useCallback, useRef, useState, type DragEvent } from "react";
+import { useCallback, useRef, useState, useSyncExternalStore, type DragEvent } from "react";
 import type { UploadTicket } from "../../shared/types";
 import { api, ApiRequestError } from "@/lib/api";
 import { prepareReceiptImage } from "@/lib/image";
 import { CameraIcon, UploadIcon } from "@/components/landing/Icons";
+import { cameraSupported, ReceiptScanner } from "@/components/ReceiptScanner";
 
 /**
  * Scan flow: shrink the photo in the browser -> ask the API for a presigned upload ->
@@ -64,7 +65,39 @@ function useFilePicker(onFile: (file: File) => void) {
   return { input, open: () => ref.current?.click() };
 }
 
-/** Primary gold button that opens the camera or photo library. */
+const noSubscribe = () => () => undefined;
+
+/**
+ * Opens the live camera scanner, or the photo picker where the browser has no camera access
+ * (an insecure page, an old browser). Render `ui` once; call `scan()` from a click.
+ */
+function useScanLauncher(onFile: (file: File) => void) {
+  const picker = useFilePicker(onFile);
+  const [scanning, setScanning] = useState(false);
+  // false while rendering on the server and during hydration, then the real answer.
+  const camera = useSyncExternalStore(noSubscribe, cameraSupported, () => false);
+  const ui = (
+    <>
+      {picker.input}
+      {scanning && (
+        <ReceiptScanner
+          onClose={() => setScanning(false)}
+          onCapture={(file) => {
+            setScanning(false);
+            onFile(file);
+          }}
+          onChoosePhoto={() => {
+            setScanning(false);
+            picker.open();
+          }}
+        />
+      )}
+    </>
+  );
+  return { ui, camera, scan: () => (cameraSupported() ? setScanning(true) : picker.open()), choosePhoto: picker.open };
+}
+
+/** Primary gold button that opens the camera scanner (or the photo picker if there is no camera access). */
 export function ScanButton({
   onUpload,
   working,
@@ -77,14 +110,14 @@ export function ScanButton({
   className?: string;
   children?: React.ReactNode;
 } & Omit<React.ButtonHTMLAttributes<HTMLButtonElement>, "onClick" | "type">) {
-  const picker = useFilePicker(onUpload);
+  const launcher = useScanLauncher(onUpload);
   return (
     <>
-      {picker.input}
+      {launcher.ui}
       <button
         type="button"
         disabled={working}
-        onClick={picker.open}
+        onClick={launcher.scan}
         className={`mg-btn mg-btn-primary disabled:opacity-60 ${className}`}
         {...rest}
       >
@@ -99,11 +132,11 @@ export function ScanButton({
   );
 }
 
-/** Drop zone card: drag a photo onto it, or use the button (opens the camera on phones). */
+/** Drop zone card: drag a photo onto it, scan with the camera, or choose a photo. */
 export function UploadZone({ compact = false }: { compact?: boolean }) {
   const { working, error, upload } = useReceiptUpload();
   const [over, setOver] = useState(false);
-  const picker = useFilePicker((f) => void upload(f));
+  const launcher = useScanLauncher((f) => void upload(f));
 
   function onDrop(e: DragEvent) {
     e.preventDefault();
@@ -124,23 +157,35 @@ export function UploadZone({ compact = false }: { compact?: boolean }) {
         over ? "border-mg-ring bg-mg-wash" : "border-mg-control bg-mg-bg/40"
       } ${compact ? "px-4 py-5" : "px-6 py-8"}`}
     >
-      {picker.input}
+      {launcher.ui}
       <span className="mx-auto grid size-9 place-items-center rounded-mg-sm border border-mg-gold/25 bg-mg-wash text-mg-gold">
         <UploadIcon size={18} />
       </span>
       <p className="mt-3 text-sm font-medium leading-5 text-mg-ink">Scan a receipt</p>
       <p className="mx-auto mt-1 max-w-[260px] text-[13px] leading-[18px] text-mg-muted">
-        {over ? "Drop the photo to upload it." : "Drop a photo here, or take one. We read the details for you."}
+        {over
+          ? "Drop the photo to upload it."
+          : launcher.camera
+            ? "Point your camera at a receipt and it snaps automatically, or drop a photo here."
+            : "Drop a photo here, or choose one. We read the details for you."}
       </p>
-      <button
-        type="button"
-        disabled={working}
-        onClick={picker.open}
-        className="mg-btn mg-btn-primary mt-4 disabled:opacity-60"
-      >
-        <CameraIcon size={18} />
-        {working ? "Uploading…" : "Choose photo"}
-      </button>
+      <div className="mt-4 flex flex-wrap items-center justify-center gap-2">
+        <button
+          type="button"
+          disabled={working}
+          onClick={launcher.scan}
+          className="mg-btn mg-btn-primary disabled:opacity-60"
+        >
+          <CameraIcon size={18} />
+          {working ? "Uploading…" : launcher.camera ? "Scan with camera" : "Choose photo"}
+        </button>
+        {launcher.camera && !working && (
+          <button type="button" onClick={launcher.choosePhoto} className="mg-btn mg-btn-ghost">
+            <UploadIcon size={18} />
+            Choose photo
+          </button>
+        )}
+      </div>
       {error && (
         <p role="alert" className="mt-3 text-[13px] leading-[18px] text-mg-ink-2">
           <span className="mr-2 inline-block size-2 rounded-full bg-mg-danger align-baseline" aria-hidden="true" />
