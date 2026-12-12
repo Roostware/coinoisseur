@@ -44,8 +44,9 @@ const QUESTIONS: Array<{ q: string; a: ReactNode }> = [
     a: (
       <>
         <p>
-          Lay the receipt flat in decent light and get the whole slip in the frame. On a phone, the upload button opens
-          your camera straight away. JPEG, PNG and WebP photos all work.
+          Lay the receipt flat in decent light, on a darker surface if you can, and get the whole slip in the frame.
+          Scan receipt opens your camera and takes the photo for you once the receipt is in view and steady, or you can
+          tap the shutter yourself, or choose a photo you already have. JPEG, PNG and WebP photos all work.
         </p>
         <p>
           Big photos are shrunk in your browser before they upload, so you won’t run into file size limits. You upload
