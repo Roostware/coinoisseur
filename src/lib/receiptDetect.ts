@@ -427,3 +427,77 @@ export class StabilityTracker {
     );
   }
 }
+
+/**
+ * Mean absolute brightness change between two frames of the same size, inside `box`. Compared as
+ * 4x4 block averages so ordinary sensor noise doesn't register, but a shift of the print does.
+ */
+export function motion(a: Uint8Array, b: Uint8Array, width: number, height: number, box: Box): number {
+  const B = 4;
+  const x0 = Math.max(0, Math.floor((box.x * width) / B));
+  const x1 = Math.min(Math.floor(width / B), Math.ceil(((box.x + box.w) * width) / B));
+  const y0 = Math.max(0, Math.floor((box.y * height) / B));
+  const y1 = Math.min(Math.floor(height / B), Math.ceil(((box.y + box.h) * height) / B));
+  let sum = 0;
+  let n = 0;
+  for (let by = y0; by < y1; by++) {
+    for (let bx = x0; bx < x1; bx++) {
+      let sa = 0;
+      let sb = 0;
+      for (let dy = 0; dy < B; dy++) {
+        const row = (by * B + dy) * width + bx * B;
+        for (let dx = 0; dx < B; dx++) {
+          sa += a[row + dx]!;
+          sb += b[row + dx]!;
+        }
+      }
+      sum += Math.abs(sa - sb) / (B * B);
+      n++;
+    }
+  }
+  return n === 0 ? 0 : sum / n;
+}
+
+/** Above this mean change between consecutive analysis frames the picture is still moving. */
+export const MAX_MOTION = 5;
+
+/**
+ * Decides when it is safe to take the shot: the picture has stopped moving and the focus has
+ * settled (sharpness is no longer climbing). Fed one sample per analysis tick while a receipt is
+ * steadily in view.
+ */
+export class ShotGate {
+  required: number;
+  private good = 0;
+  private best = 0;
+  private prev = 0;
+  constructor(required = 3) {
+    this.required = required;
+  }
+  /** Returns true once enough consecutive samples were still and crisp. */
+  push(motionValue: number, sharp: number): boolean {
+    if (motionValue > MAX_MOTION) {
+      this.reset();
+      return false;
+    }
+    this.best = Math.max(this.best, sharp);
+    // Crisp: above the floor, close to the best seen, and level with the previous sample, i.e.
+    // the lens is no longer still hunting.
+    const crisp = sharp >= MIN_SHARPNESS && sharp >= this.best * 0.85;
+    const level = this.prev === 0 || Math.abs(sharp - this.prev) <= 0.15 * Math.max(sharp, this.prev);
+    this.prev = sharp;
+    if (!crisp) this.good = 0;
+    else if (level) this.good++;
+    else this.good = 1;
+    return this.good >= this.required;
+  }
+  /** True when the picture is not moving, whatever its focus. */
+  still(motionValue: number): boolean {
+    return motionValue <= MAX_MOTION;
+  }
+  reset() {
+    this.good = 0;
+    this.best = 0;
+    this.prev = 0;
+  }
+}
