@@ -38,8 +38,14 @@ export interface StageConfig {
   turnstile?: { siteKey: string };
   /** Lets http://localhost:3000 complete sign-in (for `next dev` against this stage). */
   allowLocalhost: boolean;
-  /** Bedrock inference profile used for receipt extraction, and the model it routes to (for IAM). */
-  bedrock: { inferenceProfileId: string; foundationModelId: string };
+  /**
+   * Which model reads receipts. Bedrock needs an inference profile and the model it routes to (for
+   * IAM). Anthropic calls api.anthropic.com directly with a key stored as `anthropicApiKey` in the
+   * Secrets Manager secret above (see docs/anthropic-api.md).
+   */
+  receiptModel:
+    | { provider: "bedrock"; inferenceProfileId: string; foundationModelId: string }
+    | { provider: "anthropic"; modelId: string };
   dailyScanLimit: number;
   /** Move receipt images to S3 Standard-IA after this many days. */
   receiptsInfrequentAccessAfterDays: number;
@@ -57,6 +63,7 @@ export interface StageConfig {
 export const MICROSOFT_CONSUMERS_TENANT = "9188040d-6c67-4c5b-b112-36a304b66dad";
 
 const NOVA_2_LITE = {
+  provider: "bedrock" as const,
   inferenceProfileId: "us.amazon.nova-2-lite-v1:0",
   foundationModelId: "amazon.nova-2-lite-v1:0",
 };
@@ -75,7 +82,8 @@ export const STAGES: Record<string, StageConfig> = {
     idpSecretName: "coinoisseur/dev/idp",
     turnstile: { siteKey: "0x4AAAAAAGjdkjsvVD5VDD6I" },
     allowLocalhost: true,
-    bedrock: NOVA_2_LITE,
+    // Bedrock is blocked on this AWS account for now, so dev reads receipts through Anthropic's API.
+    receiptModel: { provider: "anthropic", modelId: "claude-haiku-5-5" },
     dailyScanLimit: 50,
     receiptsInfrequentAccessAfterDays: 90,
     retainData: false,
@@ -88,7 +96,7 @@ export const STAGES: Record<string, StageConfig> = {
     identityProviders: {},
     idpSecretName: "coinoisseur/prod/idp",
     allowLocalhost: false,
-    bedrock: NOVA_2_LITE,
+    receiptModel: NOVA_2_LITE,
     dailyScanLimit: 50,
     receiptsInfrequentAccessAfterDays: 90,
     retainData: true,

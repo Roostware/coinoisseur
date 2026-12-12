@@ -25,12 +25,19 @@ export function apiEnv() {
 
 /** Static settings for the receipt-processing Lambda. */
 export function processorEnv() {
+  const provider = process.env.MODEL_PROVIDER ?? "bedrock";
+  if (provider !== "bedrock" && provider !== "anthropic") throw new Error(`Unknown MODEL_PROVIDER ${provider}`);
   return {
     region: required("AWS_REGION"),
     receiptsBucket: required("RECEIPTS_BUCKET"),
     dsqlEndpoint: required("DSQL_ENDPOINT"),
     dsqlUser: required("DSQL_USER"),
-    bedrockModelId: required("BEDROCK_MODEL_ID"),
+    /** Which service reads the receipt: Bedrock, or Anthropic's API directly. */
+    modelProvider: provider,
+    /** A Bedrock inference profile ID, or an Anthropic model ID. */
+    modelId: required("MODEL_ID"),
+    /** Secrets Manager secret holding `anthropicApiKey` (only for the anthropic provider). */
+    anthropicSecretName: provider === "anthropic" ? required("ANTHROPIC_SECRET_NAME") : undefined,
   };
 }
 

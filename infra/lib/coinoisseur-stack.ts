@@ -298,6 +298,7 @@ function handler(event) {
 
     // ------------------------------------------------------------------ Lambda: receipt processor
 
+    const model = cfg.receiptModel;
     const processorLogs = new logs.LogGroup(this, "ProcessorLogs", {
       retention: cfg.logRetentionDays as logs.RetentionDays,
       removalPolicy: RemovalPolicy.DESTROY,
@@ -316,7 +317,10 @@ function handler(event) {
         RECEIPTS_BUCKET: receiptsBucketName,
         DSQL_ENDPOINT: dsqlEndpoint,
         DSQL_USER: APP_DB_ROLE,
-        BEDROCK_MODEL_ID: cfg.bedrock.inferenceProfileId,
+        MODEL_PROVIDER: model.provider,
+        MODEL_ID: model.provider === "bedrock" ? model.inferenceProfileId : model.modelId,
+        // The function reads the API key from this secret at runtime; it is never an env value.
+        ...(model.provider === "anthropic" ? { ANTHROPIC_SECRET_NAME: cfg.idpSecretName } : {}),
         MAX_ATTEMPTS: String(maxAttempts),
       },
     });
@@ -332,17 +336,27 @@ function handler(event) {
     processorFn.addToRolePolicy(
       new iam.PolicyStatement({ actions: ["dsql:DbConnect"], resources: [cluster.attrResourceArn] }),
     );
-    processorFn.addToRolePolicy(
-      new iam.PolicyStatement({
-        actions: ["bedrock:InvokeModel"],
-        resources: [
-          // An inference profile may route to any region in its geography, so both the
-          // profile and the underlying model (in every region) must be allowed.
-          `arn:${this.partition}:bedrock:${this.region}:${this.account}:inference-profile/${cfg.bedrock.inferenceProfileId}`,
-          `arn:${this.partition}:bedrock:*::foundation-model/${cfg.bedrock.foundationModelId}`,
-        ],
-      }),
-    );
+    if (model.provider === "bedrock") {
+      processorFn.addToRolePolicy(
+        new iam.PolicyStatement({
+          actions: ["bedrock:InvokeModel"],
+          resources: [
+            // An inference profile may route to any region in its geography, so both the
+            // profile and the underlying model (in every region) must be allowed.
+            `arn:${this.partition}:bedrock:${this.region}:${this.account}:inference-profile/${model.inferenceProfileId}`,
+            `arn:${this.partition}:bedrock:*::foundation-model/${model.foundationModelId}`,
+          ],
+        }),
+      );
+    } else {
+      processorFn.addToRolePolicy(
+        new iam.PolicyStatement({
+          actions: ["secretsmanager:GetSecretValue"],
+          // Secrets Manager appends a random suffix to the ARN.
+          resources: [Stack.of(this).formatArn({ service: "secretsmanager", resource: "secret", resourceName: `${cfg.idpSecretName}-*`, arnFormat: ArnFormat.COLON_RESOURCE_NAME })],
+        }),
+      );
+    }
 
     // ------------------------------------------------------------------ Cognito
 

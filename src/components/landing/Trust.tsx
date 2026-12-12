@@ -15,8 +15,8 @@ const POINTS: Array<{ icon: ReactNode; title: string; body: string }> = [
   },
   {
     icon: <CloudIcon size={18} />,
-    title: "Kept on AWS",
-    body: "Everything travels over HTTPS. Photos are read by Amazon Bedrock inside our own AWS account, which doesn't use them to train its models.",
+    title: "Stored on AWS",
+    body: "Everything travels over HTTPS and is stored in our own AWS account. To read a photo we send it to Anthropic's API, which doesn't use it to train its models.",
   },
 ];
 

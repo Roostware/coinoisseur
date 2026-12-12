@@ -12,7 +12,7 @@ const QUESTIONS: Array<{ q: string; a: ReactNode }> = [
     a: (
       <>
         <p>
-          When you upload a photo, an AI model on Amazon Bedrock reads it. It picks out the store, the date, the
+          When you upload a photo, an AI model (Anthropic’s Claude) reads it. It picks out the store, the date, the
           currency, each line item, the tax and the total, and suggests which of your categories the purchase belongs
           in.
         </p>

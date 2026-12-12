@@ -4,10 +4,17 @@ import { beforeAll, describe, expect, it } from "vitest";
 import { getStageConfig, type StageConfig } from "../lib/config";
 import { CoinoisseurStack } from "../lib/coinoisseur-stack";
 
+/** The existing tests assume Bedrock; the Anthropic provider has its own tests below. */
+const BEDROCK_MODEL: StageConfig["receiptModel"] = {
+  provider: "bedrock",
+  inferenceProfileId: "us.amazon.nova-2-lite-v1:0",
+  foundationModelId: "amazon.nova-2-lite-v1:0",
+};
+
 function synth(overrides: Partial<StageConfig> = {}): Template {
   const app = new App();
   const stack = new CoinoisseurStack(app, "Test", {
-    config: { ...getStageConfig("dev"), ...overrides },
+    config: { ...getStageConfig("dev"), receiptModel: BEDROCK_MODEL, ...overrides },
     env: { account: "123456789012", region: "us-east-1" },
   });
   return Template.fromStack(stack);
@@ -189,6 +196,27 @@ describe("CoinoisseurStack", () => {
     expect(JSON.stringify(bedrock[0]!.Resource)).toContain("inference-profile/us.amazon.nova-2-lite-v1:0");
     expect(JSON.stringify(bedrock[0]!.Resource)).toContain("foundation-model/amazon.nova-2-lite-v1:0");
   });
+
+  it("can read receipts through Anthropic's API instead: no Bedrock grant, key read from Secrets Manager at runtime", () => {
+    const t = synth({ receiptModel: { provider: "anthropic", modelId: "claude-haiku-5-5" } });
+    const json = JSON.stringify(t.toJSON());
+    expect(json).not.toContain("bedrock:InvokeModel");
+    t.hasResourceProperties("AWS::Lambda::Function", {
+      Environment: {
+        Variables: Match.objectLike({
+          MODEL_PROVIDER: "anthropic",
+          MODEL_ID: "claude-haiku-5-5",
+          ANTHROPIC_SECRET_NAME: "coinoisseur/dev/idp",
+        }),
+      },
+    });
+    // The processor and the pre sign-up trigger each get a read grant on the stage secret.
+    const grants = Object.values(t.findResources("AWS::IAM::Policy")).filter((p) =>
+      JSON.stringify(p).includes("secretsmanager:GetSecretValue"),
+    );
+    expect(grants.length).toBeGreaterThanOrEqual(2);
+    expect(json).not.toContain("anthropicApiKey");
+  }, 60_000);
 
   it("synthesizes without identity providers (before the provider apps exist)", () => {
     const t = synth({ identityProviders: {} });
