@@ -30,7 +30,10 @@ export function processorEnv() {
     receiptsBucket: required("RECEIPTS_BUCKET"),
     dsqlEndpoint: required("DSQL_ENDPOINT"),
     dsqlUser: required("DSQL_USER"),
-    bedrockModelId: required("BEDROCK_MODEL_ID"),
+    /** Anthropic model that reads receipts, e.g. claude-haiku-5-5. */
+    modelId: required("MODEL_ID"),
+    /** Secrets Manager secret holding the `anthropicApiKey` field. */
+    anthropicSecretName: required("ANTHROPIC_SECRET_NAME"),
   };
 }
 

@@ -316,7 +316,9 @@ function handler(event) {
         RECEIPTS_BUCKET: receiptsBucketName,
         DSQL_ENDPOINT: dsqlEndpoint,
         DSQL_USER: APP_DB_ROLE,
-        BEDROCK_MODEL_ID: cfg.bedrock.inferenceProfileId,
+        MODEL_ID: cfg.receiptModelId,
+        // The function reads the API key from this secret at runtime; it is never an env value.
+        ANTHROPIC_SECRET_NAME: cfg.idpSecretName,
         MAX_ATTEMPTS: String(maxAttempts),
       },
     });
@@ -324,7 +326,7 @@ function handler(event) {
       new eventSources.SqsEventSource(receiptsQueue, {
         batchSize: 5,
         reportBatchItemFailures: true,
-        // Caps parallel Bedrock calls (and cost) if many receipts arrive at once.
+        // Caps parallel model calls (and cost) if many receipts arrive at once.
         maxConcurrency: 5,
       }),
     );
@@ -334,13 +336,9 @@ function handler(event) {
     );
     processorFn.addToRolePolicy(
       new iam.PolicyStatement({
-        actions: ["bedrock:InvokeModel"],
-        resources: [
-          // An inference profile may route to any region in its geography, so both the
-          // profile and the underlying model (in every region) must be allowed.
-          `arn:${this.partition}:bedrock:${this.region}:${this.account}:inference-profile/${cfg.bedrock.inferenceProfileId}`,
-          `arn:${this.partition}:bedrock:*::foundation-model/${cfg.bedrock.foundationModelId}`,
-        ],
+        actions: ["secretsmanager:GetSecretValue"],
+        // Secrets Manager appends a random suffix to the ARN.
+        resources: [Stack.of(this).formatArn({ service: "secretsmanager", resource: "secret", resourceName: `${cfg.idpSecretName}-*`, arnFormat: ArnFormat.COLON_RESOURCE_NAME })],
       }),
     );
 

@@ -1,10 +1,10 @@
-import type { ConverseCommandInput, ConverseCommandOutput } from "@aws-sdk/client-bedrock-runtime";
 import type { SQSBatchResponse, SQSEvent, SQSRecord } from "aws-lambda";
 import { ZodError } from "zod";
 import type { Category } from "../../../shared/types";
 import type { ReceiptStorage } from "../lib/storage";
+import { AnthropicApiError, type MessagesRequest, type MessagesResponse } from "./anthropic";
 import {
-  buildConverseRequest,
+  buildMessagesRequest,
   extractToolInput,
   matchCategory,
   NotAReceiptError,
@@ -23,7 +23,8 @@ export interface ProcessorRepo {
 export interface ProcessorDeps {
   repo: ProcessorRepo;
   storage: Pick<ReceiptStorage, "read">;
-  converse: (input: ConverseCommandInput) => Promise<ConverseCommandOutput>;
+  /** Sends one Messages API request (Anthropic). */
+  send: (request: MessagesRequest) => Promise<MessagesResponse>;
   modelId: string;
   /** Matches the queue's maxReceiveCount: on the last attempt the receipt is marked FAILED. */
   maxAttempts: number;
@@ -33,8 +34,7 @@ export interface ProcessorDeps {
 /** Errors that will not succeed on retry: record them on the receipt and stop. */
 function isPermanent(err: unknown): boolean {
   if (err instanceof NotAReceiptError || err instanceof ZodError) return true;
-  const name = (err as { name?: string } | null)?.name;
-  return name === "ValidationException" || name === "AccessDeniedException";
+  return err instanceof AnthropicApiError && err.permanent;
 }
 
 function userMessage(err: unknown): string {
@@ -67,21 +67,21 @@ export async function processReceiptKey(deps: ProcessorDeps, key: string, attemp
   }
   try {
     const [object, categories] = await Promise.all([deps.storage.read(key), deps.repo.listCategories(userId)]);
-    const request = buildConverseRequest({
+    const request = buildMessagesRequest({
       modelId: deps.modelId,
       image: object.bytes,
       contentType: object.contentType ?? "image/jpeg",
       categoryNames: categories.map((c) => c.name),
     });
-    const response = await deps.converse(request);
+    const response = await deps.send(request);
     const toolInput = extractToolInput(response);
     const extraction = normalizeExtraction(toolInput);
     const categoryId = matchCategory(extraction.suggestedCategory, categories);
     await deps.repo.saveExtraction(userId, receiptId, extraction, categoryId, JSON.stringify(toolInput));
     log("Receipt processed", {
       receiptId,
-      inputTokens: response.usage?.inputTokens,
-      outputTokens: response.usage?.outputTokens,
+      inputTokens: response.usage?.input_tokens,
+      outputTokens: response.usage?.output_tokens,
     });
   } catch (err) {
     const permanent = isPermanent(err);

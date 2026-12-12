@@ -38,8 +38,11 @@ export interface StageConfig {
   turnstile?: { siteKey: string };
   /** Lets http://localhost:3000 complete sign-in (for `next dev` against this stage). */
   allowLocalhost: boolean;
-  /** Bedrock inference profile used for receipt extraction, and the model it routes to (for IAM). */
-  bedrock: { inferenceProfileId: string; foundationModelId: string };
+  /**
+   * Anthropic model that reads receipts. The API key is stored as `anthropicApiKey` in the Secrets
+   * Manager secret above (see docs/anthropic-api.md).
+   */
+  receiptModelId: string;
   dailyScanLimit: number;
   /** Move receipt images to S3 Standard-IA after this many days. */
   receiptsInfrequentAccessAfterDays: number;
@@ -56,10 +59,7 @@ export interface StageConfig {
 /** Microsoft's fixed tenant ID for personal accounts ("consumers"). */
 export const MICROSOFT_CONSUMERS_TENANT = "9188040d-6c67-4c5b-b112-36a304b66dad";
 
-const NOVA_2_LITE = {
-  inferenceProfileId: "us.amazon.nova-2-lite-v1:0",
-  foundationModelId: "amazon.nova-2-lite-v1:0",
-};
+const RECEIPT_MODEL_ID = "claude-haiku-5-5";
 
 export const STAGES: Record<string, StageConfig> = {
   dev: {
@@ -75,7 +75,7 @@ export const STAGES: Record<string, StageConfig> = {
     idpSecretName: "coinoisseur/dev/idp",
     turnstile: { siteKey: "0x4AAAAAAGjdkjsvVD5VDD6I" },
     allowLocalhost: true,
-    bedrock: NOVA_2_LITE,
+    receiptModelId: RECEIPT_MODEL_ID,
     dailyScanLimit: 50,
     receiptsInfrequentAccessAfterDays: 90,
     retainData: false,
@@ -88,7 +88,7 @@ export const STAGES: Record<string, StageConfig> = {
     identityProviders: {},
     idpSecretName: "coinoisseur/prod/idp",
     allowLocalhost: false,
-    bedrock: NOVA_2_LITE,
+    receiptModelId: RECEIPT_MODEL_ID,
     dailyScanLimit: 50,
     receiptsInfrequentAccessAfterDays: 90,
     retainData: true,

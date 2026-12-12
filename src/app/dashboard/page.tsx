@@ -150,7 +150,10 @@ function Dashboard() {
   const listTitle = day ? formatDayShort(day) : filtered ? monthLabel(month) : "Recent receipts";
 
   const loading = !summary || !catsRes.data;
-  const everything = !loading && recentRx.data && recent.length === 0 && summary.totalSpentCents === 0 && !filtered;
+  // The newest-receipts request is the one that tells us whether the account is empty. Until it
+  // answers, render nothing below the header, so neither layout flashes before the other.
+  const knowsIfEmpty = recentRx.data !== undefined || recentRx.error !== undefined;
+  const everything = recentRx.data !== undefined && recent.length === 0;
 
   const name = firstName(user?.name ?? null, user?.email ?? null);
 
@@ -231,7 +234,9 @@ function Dashboard() {
         </p>
       )}
 
-      {everything ? (
+      {!knowsIfEmpty ? (
+        <div className="min-h-[70vh]" aria-hidden="true" />
+      ) : everything ? (
         <Welcome />
       ) : (
         <div className="mt-6 grid grid-cols-1 gap-4 sm:gap-6 md:grid-cols-2 lg:grid-cols-12">
