@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
-import { detectReceipt, MIN_SHARPNESS, sharpness, StabilityTracker, toGray, type Box, type Detection } from "./receiptDetect.ts";
+import { detectReceipt, MAX_MOTION, MIN_SHARPNESS, motion, ShotGate, sharpness, StabilityTracker, toGray, type Box, type Detection } from "./receiptDetect.ts";
 
 /** A synthetic camera frame: a gray surface with shapes drawn on it. */
 class Frame {
@@ -250,5 +250,46 @@ describe("sharpness", () => {
   it("toGray weights green most", () => {
     const g = toGray(new Uint8ClampedArray([255, 0, 0, 255, 0, 255, 0, 255, 0, 0, 255, 255]), 3, 1);
     assert.ok(g[1]! > g[0]! && g[0]! > g[2]!);
+  });
+});
+
+describe("motion and ShotGate", () => {
+  const box = { x: 0, y: 0, w: 1, h: 1 };
+  it("measures zero for identical frames and a lot for a shifted one", () => {
+    const a = new Uint8Array(100 * 100);
+    for (let i = 0; i < a.length; i++) a[i] = (i % 100) % 10 < 5 ? 40 : 220;
+    const shifted = new Uint8Array(a.length);
+    for (let y = 0; y < 100; y++) for (let x = 0; x < 100; x++) shifted[y * 100 + x] = a[y * 100 + ((x + 3) % 100)]!;
+    assert.equal(motion(a, a, 100, 100, box), 0);
+    assert.ok(motion(a, shifted, 100, 100, box) > MAX_MOTION);
+  });
+
+  it("fires only after several still, crisp samples", () => {
+    const g = new ShotGate(3);
+    assert.equal(g.push(1, 200), false);
+    assert.equal(g.push(1, 200), false);
+    assert.equal(g.push(1, 200), true);
+  });
+
+  it("resets on motion", () => {
+    const g = new ShotGate(3);
+    g.push(1, 200);
+    g.push(1, 200);
+    assert.equal(g.push(MAX_MOTION + 5, 200), false);
+    assert.equal(g.push(1, 200), false);
+  });
+
+  it("waits while the focus is still climbing, then fires once it levels off", () => {
+    const g = new ShotGate(3);
+    assert.equal(g.push(1, MIN_SHARPNESS + 5), false);
+    assert.equal(g.push(1, 300), false); // jumped: the earlier sample no longer counts
+    assert.equal(g.push(1, 600), false);
+    assert.equal(g.push(1, 610), false);
+    assert.equal(g.push(1, 612), true);
+  });
+
+  it("never fires on a blurry frame, however still", () => {
+    const g = new ShotGate(3);
+    for (let i = 0; i < 10; i++) assert.equal(g.push(0, MIN_SHARPNESS - 10), false);
   });
 });

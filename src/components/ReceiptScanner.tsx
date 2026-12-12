@@ -5,7 +5,8 @@ import { CloseIcon, UploadIcon } from "@/components/landing/Icons";
 import {
   ANALYSIS_WIDTH,
   detectReceipt,
-  MIN_SHARPNESS,
+  motion,
+  ShotGate,
   sharpness,
   StabilityTracker,
   toGray,
@@ -17,7 +18,7 @@ const ANALYSIS_INTERVAL_MS = 125;
 /** Width of the copy used to judge focus. */
 const SHARPNESS_WIDTH = 320;
 /** If the receipt is steady but never scores as sharp (e.g. very plain print), shoot anyway after this long. */
-const SOFT_CAPTURE_AFTER_MS = 3000;
+const SOFT_CAPTURE_AFTER_MS = 6000;
 /** After this long without finding a receipt, suggest what to try. */
 const TIP_AFTER_MS = 8000;
 
@@ -62,6 +63,8 @@ export function ReceiptScanner({
   const captured = useRef(false);
   const startedAt = useRef(0);
   const readySince = useRef<number | null>(null);
+  const gateRef = useRef(new ShotGate(3));
+  const prevGray = useRef<Uint8Array | null>(null);
   const callbacks = useRef({ onCapture, onClose });
   useEffect(() => {
     callbacks.current = { onCapture, onClose };
@@ -84,15 +87,10 @@ export function ReceiptScanner({
     let cancelled = false;
     void (async () => {
       try {
-        // Ask for video shaped like the screen. A phone held upright otherwise gets a landscape
-        // stream, and the full-screen view shows only a narrow slice of it.
-        const portrait = window.matchMedia("(orientation: portrait)").matches;
+        // Ask only for resolution, never an aspect ratio: browsers meet a requested shape by
+        // cropping the sensor, which shows up as the camera zooming in.
         const stream = await navigator.mediaDevices.getUserMedia({
-          video: {
-            facingMode: { ideal: "environment" },
-            width: { ideal: portrait ? 1080 : 1920 },
-            height: { ideal: portrait ? 1920 : 1080 },
-          },
+          video: { facingMode: { ideal: "environment" }, width: { ideal: 1920 } },
           audio: false,
         });
         if (cancelled) {
@@ -157,6 +155,8 @@ export function ReceiptScanner({
     if (phase !== "scanning") return;
     const tracker = trackerRef.current;
     tracker.reset();
+    gateRef.current.reset();
+    prevGray.current = null;
     readySince.current = null;
     if (!auto) {
       return;
@@ -180,14 +180,16 @@ export function ReceiptScanner({
       setProgress(tracker.progress);
       setTip(!detection && Date.now() - startedAt.current > TIP_AFTER_MS);
 
-      if (!detection || !tracker.ready) {
+      if (!detection) {
         readySince.current = null;
+        prevGray.current = null;
+        gateRef.current.reset();
         setFocusing(false);
         return;
       }
-      readySince.current ??= Date.now();
 
-      // Steady: only shoot if the picture is crisp (or it has been steady a while with no better).
+      // Compare consecutive frames inside the receipt: the box can hold still while the picture
+      // is still shaking or the lens is still focusing, so also measure real movement and focus.
       const sw = SHARPNESS_WIDTH;
       const sh = Math.max(1, Math.round((sw * video.videoHeight) / video.videoWidth));
       const sc = (sharpCanvas.current ??= document.createElement("canvas"));
@@ -197,8 +199,22 @@ export function ReceiptScanner({
       if (!sctx) return;
       sctx.drawImage(video, 0, 0, sw, sh);
       const gray = toGray(sctx.getImageData(0, 0, sw, sh).data, sw, sh);
-      const crisp = sharpness(gray, sw, sh, detection.box) >= MIN_SHARPNESS;
-      if (crisp || Date.now() - readySince.current > SOFT_CAPTURE_AFTER_MS) {
+      const prev = prevGray.current;
+      prevGray.current = gray;
+      const moved = prev && prev.length === gray.length ? motion(prev, gray, sw, sh, detection.box) : Infinity;
+      const gate = gateRef.current;
+      const settled = gate.push(moved, sharpness(gray, sw, sh, detection.box));
+
+      if (!tracker.ready) {
+        readySince.current = null;
+        setFocusing(false);
+        return;
+      }
+      readySince.current ??= Date.now();
+      // Never shoot while moving. If it is steady but the focus never settles (very plain print),
+      // shoot after a while rather than wait forever.
+      const gaveUp = Date.now() - readySince.current > SOFT_CAPTURE_AFTER_MS && gate.still(moved);
+      if (settled || gaveUp) {
         window.clearInterval(timer);
         void capture();
       } else {
@@ -239,13 +255,13 @@ export function ReceiptScanner({
         muted
         autoPlay
         aria-hidden="true"
-        className="absolute inset-0 size-full object-cover"
+        className="absolute inset-0 size-full object-contain"
       />
 
       {showBox && (
         <svg
           viewBox={`0 0 ${videoSize.w} ${videoSize.h}`}
-          preserveAspectRatio="xMidYMid slice"
+          preserveAspectRatio="xMidYMid meet"
           className="pointer-events-none absolute inset-0 size-full text-mg-gold"
           aria-hidden="true"
         >
