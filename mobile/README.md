@@ -12,7 +12,7 @@ helpers `src/lib/format.ts` / `src/lib/spend.ts` from the website (see `metro.co
 
 | Screen | Notes |
 |---|---|
-| Sign in | Email + password (with authenticator-app MFA and email verification), Google through a Chrome Custom Tab, forgot/reset password. *Create an account* opens the website's sign-up page, because sign-up needs the Cloudflare Turnstile check. |
+| Sign in | Email + password (with authenticator-app MFA and email verification), Google through a Chrome Custom Tab, forgot/reset password. Create account (email, password, emailed code) is in the app too, with no Turnstile check; see below. |
 | Dashboard | Month total vs. budget, projection, spending by category, recent receipts |
 | Receipts | Month or all-time list, pull to refresh, live status while receipts are being read |
 | Scan | Camera or gallery → resized to 2000px JPEG → presigned S3 upload → receipt screen |
@@ -33,6 +33,15 @@ kept in the Android Keystore through `expo-secure-store`:
   `coinoisseur://auth?code=<one-time code>`; the app exchanges it at `POST /auth/app/token`
   together with its PKCE verifier. The code is single-use, expires in 2 minutes and is useless
   without the verifier, so another app that intercepts the redirect cannot sign in.
+
+* **Create account**: the app sends `x-client: app` to `/auth/signup`, which signs up with
+  `ClientMetadata { client: "app" }` instead of a Turnstile token, and the pre sign-up trigger
+  lets that marker through. Only our API can set it (a direct Cognito `SignUp` needs the app
+  client's secret; the hosted page can't send metadata).
+  **Trade-off:** `x-client: app` is not a secret, so anyone who calls the API directly can claim
+  to be the app and skip Turnstile. Bot protection for email sign-up is therefore effectively off.
+  If that becomes a problem, add per-IP rate limiting on `/auth/signup` or Play Integrity
+  attestation for the app.
 
 No Cognito or CloudFront change is needed (the Cognito callback is still the website's).
 

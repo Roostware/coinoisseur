@@ -1,7 +1,10 @@
-import type { AuthConfig, SignInResult } from "../../../shared/types";
+import type { AuthConfig, SignInResult, SignUpResult } from "../../../shared/types";
 import { api } from "./api";
 
 export const getAuthConfig = () => api<AuthConfig>("/auth/config");
+
+export const signUp = (body: { email: string; password: string; name?: string }) =>
+  api<SignUpResult>("/auth/signup", { method: "POST", body });
 
 export const signInWithPassword = (body: { email: string; password: string }) =>
   api<SignInResult>("/auth/signin", { method: "POST", body });

@@ -115,3 +115,27 @@ describe("Android app: browser (Google) sign-in", () => {
     expect(res.headers.get("location")).toBe(`/auth/login?provider=Google&retry=1&app_challenge=${challenge}`);
   });
 });
+
+describe("Android app: sign-up", () => {
+  const body = { email: "Ada@Example.com ", password: "Correct-horse-9", name: "Ada" };
+
+  it("signs up without a Turnstile token, even when Turnstile is not set up", async () => {
+    const ctx = setup();
+    const res = await ctx.post("/auth/signup", body, { [CLIENT_HEADER]: "app" });
+    expect(res.status).toBe(200);
+    expect(ctx.auth.signUp).toHaveBeenCalledWith({ email: "ada@example.com", password: "Correct-horse-9", name: "Ada", app: true });
+  });
+
+  it("never forwards a Turnstile token for the app, and still validates the email", async () => {
+    const ctx = setup();
+    await ctx.post("/auth/signup", { ...body, turnstileToken: "ignored" }, { [CLIENT_HEADER]: "app" });
+    expect(ctx.auth.signUp.mock.calls[0]![0]).not.toHaveProperty("turnstileToken");
+    expect((await ctx.post("/auth/signup", { ...body, email: "nope" }, { [CLIENT_HEADER]: "app" })).status).toBe(400);
+  });
+
+  it("still requires the token from browsers", async () => {
+    const ctx = setup();
+    expect((await ctx.post("/auth/signup", body)).status).toBe(400);
+    expect(ctx.auth.signUp).not.toHaveBeenCalled();
+  });
+});

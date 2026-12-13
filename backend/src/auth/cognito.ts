@@ -13,6 +13,7 @@ import {
 import { CognitoJwtVerifier } from "aws-jwt-verify";
 import type { RuntimeConfig } from "../config";
 import { AuthFlowError, mapCognitoError } from "./errors";
+import { APP_CLIENT } from "./linking";
 
 export interface VerifiedIdentity {
   sub: string;
@@ -40,7 +41,7 @@ export interface AuthClient {
 
   // Email and password. Every method throws AuthFlowError with a stable code.
   /** The Turnstile token travels to the pre sign-up trigger, which is where it is verified. */
-  signUp(input: { email: string; password: string; name?: string; turnstileToken: string }): Promise<{ destination: string | null }>;
+  signUp(input: { email: string; password: string; name?: string } & ({ turnstileToken: string } | { app: true })): Promise<{ destination: string | null }>;
   confirmSignUp(input: { email: string; code: string }): Promise<void>;
   resendConfirmation(email: string): Promise<{ destination: string | null }>;
   passwordSignIn(input: { email: string; password: string }): Promise<PasswordSignInResult>;
@@ -152,7 +153,7 @@ export class CognitoAuthClient implements AuthClient {
     }
   }
 
-  async signUp(input: { email: string; password: string; name?: string; turnstileToken: string }) {
+  async signUp(input: { email: string; password: string; name?: string } & ({ turnstileToken: string } | { app: true })) {
     const { clientId } = await this.config();
     const res = await this.call(async () =>
       this.idp.send(
@@ -165,8 +166,9 @@ export class CognitoAuthClient implements AuthClient {
             { Name: "email", Value: input.email },
             ...(input.name ? [{ Name: "name", Value: input.name }] : []),
           ],
-          // Read by the pre sign-up trigger, which is where the Turnstile check happens.
-          ClientMetadata: { turnstileToken: input.turnstileToken },
+          // Read by the pre sign-up trigger, which is where the Turnstile check happens (the app is
+          // exempt and says so instead of sending a token).
+          ClientMetadata: "app" in input ? { client: APP_CLIENT } : { turnstileToken: input.turnstileToken },
         }),
       ),
     );

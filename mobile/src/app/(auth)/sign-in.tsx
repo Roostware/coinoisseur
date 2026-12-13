@@ -1,5 +1,4 @@
 import { router } from "expo-router";
-import * as WebBrowser from "expo-web-browser";
 import { useState } from "react";
 import { KeyboardAvoidingView, Platform, Pressable, ScrollView, Text, View } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
@@ -94,7 +93,7 @@ export default function SignIn() {
                   <Button label="Continue with Google" variant="secondary" onPress={google} disabled={busy} />
                 </>
               )}
-              <Pressable onPress={() => void WebBrowser.openBrowserAsync(`${API_ORIGIN}/signup/`)} hitSlop={8} style={{ alignSelf: "center", marginTop: 8 }}>
+              <Pressable onPress={() => router.push("/sign-up")} hitSlop={8} style={{ alignSelf: "center", marginTop: 8 }}>
                 <Text style={{ color: colors.inkSecondary }}>
                   New here? <Text style={{ color: colors.gold }}>Create an account</Text>
                 </Text>
