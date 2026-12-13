@@ -72,6 +72,16 @@ describe("Turnstile in the pre sign-up trigger", () => {
     expect(verify).toHaveBeenCalledWith("tok");
   });
 
+  it("lets the Android app's sign-up through without a token, but only when it says so", async () => {
+    const verify = vi.fn();
+    const app = event("PreSignUp_SignUp", { client: "app" });
+    expect(await handlePreSignUp(app, idp, { trustedEmailProviders: [] })).toBe(app);
+    expect(verify).not.toHaveBeenCalled();
+    await expect(
+      handlePreSignUp(event("PreSignUp_SignUp", { client: "web" }), idp, { trustedEmailProviders: [], verifyTurnstileToken: verify }),
+    ).rejects.toThrow("turnstile_failed");
+  });
+
   it("refuses an email sign-up with no token (for instance one sent straight to Cognito)", async () => {
     const verify = vi.fn();
     await expect(

@@ -99,7 +99,8 @@ export interface AuthConfig {
 
 /** Result of a sign-in step: either signed in, or another step is needed. */
 export type SignInResult =
-  | { status: "signed_in" }
+  /** `token` is present only for the Android app (header `x-client: app`), which sends it as a bearer token. */
+  | { status: "signed_in"; token?: string }
   /** The account has an authenticator app set up; send the 6-digit code to /auth/signin/mfa. */
   | { status: "mfa"; challengeId: string }
   /** The email was never verified; a new code has just been sent. */

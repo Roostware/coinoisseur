@@ -17,7 +17,13 @@ import type { PreSignUpTriggerEvent } from "aws-lambda";
  * It is also where Cloudflare Turnstile is enforced for email sign-ups (PreSignUp_SignUp). The
  * sign-up page sends the Turnstile token as ClientMetadata; sign-ups that arrive without a valid
  * token, including ones sent straight to Cognito or through its hosted page, are refused here.
+ * The one exception is the Android app, whose sign-ups carry `client: "app"` metadata instead of a
+ * token. Only our API can set it (a direct SignUp call needs the app client's secret, and the hosted
+ * page cannot send metadata), and the API sets it only for requests marked `x-client: app`.
  */
+
+/** ClientMetadata value the API sets on sign-ups that come from the Android app. */
+export const APP_CLIENT = "app";
 
 export interface CognitoUser {
   username: string;
@@ -68,6 +74,10 @@ export async function handlePreSignUp(
   const log = opts.log ?? (() => undefined);
 
   if (event.triggerSource === "PreSignUp_SignUp") {
+    if (event.request.clientMetadata?.client === APP_CLIENT) {
+      log("Email sign-up from the Android app: no Turnstile check");
+      return event;
+    }
     // Cognito shows these messages to the caller as "PreSignUp failed with error <message>." and
     // the API translates them (see errors.ts), so they are codes, not prose.
     if (!opts.verifyTurnstileToken) {

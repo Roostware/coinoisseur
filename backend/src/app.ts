@@ -24,6 +24,12 @@ export const SESSION_TTL_SECONDS = 7 * 24 * 3600;
 const OAUTH_STATE_TTL_SECONDS = 600;
 export const CSRF_HEADER = "x-csrf";
 export const ORIGIN_VERIFY_HEADER = "x-origin-verify";
+/** The Android app sends `x-client: app` on sign-in to get a bearer token instead of a cookie. */
+export const CLIENT_HEADER = "x-client";
+/** The Android app is sent back here after browser sign-in (the app registers this URL scheme). */
+export const APP_REDIRECT = "coinoisseur://auth";
+const HANDOFF_TTL_SECONDS = 120;
+const appChallengeSchema = z.string().regex(/^[A-Za-z0-9_-]{43}$/);
 
 export type AppRepo = Pick<
   Repo,
@@ -129,20 +135,31 @@ export function createApp(deps: AppDeps) {
     await next();
   };
 
+  /** The web app sends its session as a cookie; the Android app sends the same token as a bearer token. */
+  const sessionToken = (c: Context): { token?: string; viaCookie: boolean } => {
+    const bearer = /^Bearer (\S+)$/.exec(c.req.header("authorization") ?? "")?.[1];
+    if (bearer) return { token: bearer, viaCookie: false };
+    return { token: parseCookies(c.req.header("cookie"))[SESSION_COOKIE], viaCookie: true };
+  };
+
   const requireSession: MiddlewareHandler<Env> = async (c, next) => {
-    const token = parseCookies(c.req.header("cookie"))[SESSION_COOKIE];
+    const { token, viaCookie } = sessionToken(c);
     if (!token) return apiError(c, 401, "unauthenticated", "Please sign in.");
     const session = await deps.kv.getSession(sha256Base64Url(token));
     if (!session) {
-      c.header("set-cookie", clearCookie(SESSION_COOKIE));
+      if (viaCookie) c.header("set-cookie", clearCookie(SESSION_COOKIE));
       return apiError(c, 401, "unauthenticated", "Your session has expired. Please sign in again.");
     }
     c.set("user", { id: session.userId, email: session.email, name: session.name });
     await next();
   };
 
-  /** Records the user and starts a server-side session; the browser gets only an opaque HttpOnly cookie. */
-  const startSession = async (c: Context<Env>, identity: VerifiedIdentity) => {
+  /**
+   * Records the user and starts a server-side session. The browser gets only an opaque HttpOnly
+   * cookie; with `appToken` the cookie is skipped and the token is returned for the caller to hand
+   * to the Android app.
+   */
+  const startSession = async (c: Context<Env>, identity: VerifiedIdentity, appToken = false): Promise<string> => {
     await deps.repo.upsertUser({ id: identity.sub, email: identity.email, name: identity.name });
     const token = randomToken();
     const created = nowSeconds();
@@ -153,9 +170,12 @@ export function createApp(deps: AppDeps) {
       createdAt: created,
       expiresAt: created + SESSION_TTL_SECONDS,
     });
-    c.header("set-cookie", serializeCookie(SESSION_COOKIE, token, { maxAgeSeconds: SESSION_TTL_SECONDS }), {
-      append: true,
-    });
+    if (!appToken) {
+      c.header("set-cookie", serializeCookie(SESSION_COOKIE, token, { maxAgeSeconds: SESSION_TTL_SECONDS }), {
+        append: true,
+      });
+    }
+    return token;
   };
 
   /** Password sign-in: verify the ID token Cognito issued, then start a session. */
@@ -163,7 +183,9 @@ export function createApp(deps: AppDeps) {
     const identity = await deps.auth.verifyIdToken(tokens.idToken);
     // The app uses its own session from here on; Cognito's refresh token is not needed.
     if (tokens.refreshToken) await deps.auth.revokeRefreshToken(tokens.refreshToken).catch(() => undefined);
+    if (c.req.header(CLIENT_HEADER) === "app") return startSession(c, identity, true);
     await startSession(c, identity);
+    return null;
   };
 
   // ---------------- /auth ----------------
@@ -177,6 +199,11 @@ export function createApp(deps: AppDeps) {
       return apiError(c, 400, "invalid_provider", "Unknown sign-in provider.");
     }
     const returnOrigin = c.req.query("local") === "1" && cfg.localDevOrigin ? cfg.localDevOrigin : cfg.appOrigin;
+    const appChallengeParam = c.req.query("app_challenge");
+    const appChallenge = appChallengeParam === undefined ? undefined : appChallengeSchema.safeParse(appChallengeParam).data;
+    if (appChallengeParam !== undefined && !appChallenge) {
+      return apiError(c, 400, "invalid_request", "Invalid app challenge.");
+    }
     const state = randomToken();
     const codeVerifier = randomToken(48);
     const nonce = randomToken();
@@ -188,6 +215,7 @@ export function createApp(deps: AppDeps) {
       returnOrigin,
       ...(provider ? { provider } : {}),
       ...(c.req.query("retry") === "1" ? { retried: true } : {}),
+      ...(appChallenge ? { appChallenge } : {}),
       expiresAt: nowSeconds() + OAUTH_STATE_TTL_SECONDS,
     });
 
@@ -210,8 +238,9 @@ export function createApp(deps: AppDeps) {
 
   app.get("/auth/callback", async (c) => {
     const cfg = await deps.config();
-    const fail = (reason: string) => {
+    const fail = (reason: string, toApp = false) => {
       c.header("set-cookie", clearCookie(OAUTH_STATE_COOKIE), { append: true });
+      if (toApp) return c.redirect(`${APP_REDIRECT}?error=${encodeURIComponent(reason)}`, 302);
       return c.redirect(`/?authError=${encodeURIComponent(reason)}`, 302);
     };
     const code = c.req.query("code");
@@ -238,10 +267,11 @@ export function createApp(deps: AppDeps) {
       if (linked && pending?.provider && !pending.retried) {
         const params = new URLSearchParams({ provider: pending.provider, retry: "1" });
         if (pending.returnOrigin === cfg.localDevOrigin) params.set("local", "1");
+        if (pending.appChallenge) params.set("app_challenge", pending.appChallenge);
         c.header("set-cookie", clearCookie(OAUTH_STATE_COOKIE));
         return c.redirect(`/auth/login?${params.toString()}`, 302);
       }
-      return fail(error);
+      return fail(error, !!pending?.appChallenge);
     }
 
     if (!code || !stateMatches) return fail("invalid_state");
@@ -262,22 +292,45 @@ export function createApp(deps: AppDeps) {
       }
     } catch (err) {
       log("Sign-in failed", { error: String(err) });
-      return fail("signin_failed");
+      return fail("signin_failed", !!pending.appChallenge);
     }
 
-    await startSession(c, identity);
     c.header("set-cookie", clearCookie(OAUTH_STATE_COOKIE), { append: true });
+    if (pending.appChallenge) {
+      // Android app: no cookie. Hand back a short-lived one-time code that only the app (which holds
+      // the PKCE verifier for this challenge) can exchange for the session token.
+      const token = await startSession(c, identity, true);
+      const handoffCode = randomToken();
+      await deps.kv.putHandoff(sha256Base64Url(handoffCode), {
+        token,
+        appChallenge: pending.appChallenge,
+        expiresAt: nowSeconds() + HANDOFF_TTL_SECONDS,
+      });
+      return c.redirect(`${APP_REDIRECT}?code=${encodeURIComponent(handoffCode)}`, 302);
+    }
+    await startSession(c, identity);
     const returnOrigin = [cfg.appOrigin, cfg.localDevOrigin].includes(pending.returnOrigin)
       ? pending.returnOrigin
       : cfg.appOrigin;
     return c.redirect(`${returnOrigin}/dashboard/`, 302);
   });
 
+  app.post("/auth/app/token", async (c) => {
+    const body = z
+      .object({ code: z.string().min(1).max(200), codeVerifier: z.string().min(1).max(200) })
+      .parse(await c.req.json().catch(() => ({})));
+    const handoff = await deps.kv.takeHandoff(sha256Base64Url(body.code));
+    if (!handoff || !safeEqual(pkceChallenge(body.codeVerifier), handoff.appChallenge)) {
+      return apiError(c, 400, "invalid_grant", "Sign-in expired. Please try again.");
+    }
+    return c.json({ token: handoff.token });
+  });
+
   app.get("/auth/me", requireSession, (c) => c.json({ user: c.get("user") }));
 
   app.post("/auth/logout", csrf, async (c) => {
     const cfg = await deps.config();
-    const token = parseCookies(c.req.header("cookie"))[SESSION_COOKIE];
+    const { token } = sessionToken(c);
     if (token) await deps.kv.deleteSession(sha256Base64Url(token));
     c.header("set-cookie", clearCookie(SESSION_COOKIE));
     const origin = c.req.header("origin");

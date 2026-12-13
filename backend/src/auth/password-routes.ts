@@ -29,7 +29,8 @@ const signUpBody = z.object({
   email,
   password,
   name: z.string().trim().max(100).optional(),
-  turnstileToken: z.string().min(1, "Complete the check to continue.").max(2048),
+  // Required for browsers (checked below); the Android app is exempt and sends none.
+  turnstileToken: z.string().max(2048).optional(),
 });
 const signInBody = z.object({ email, password });
 const mfaBody = z.object({ challengeId: z.string().min(1).max(200), code });
@@ -41,8 +42,11 @@ export interface PasswordRouteContext {
   app: Hono<Env>;
   deps: AppDeps;
   csrf: MiddlewareHandler<Env>;
-  /** Verifies the tokens, creates the user and the session, and sets the cookie. */
-  finishSignIn: (c: Context<Env>, tokens: TokenSet) => Promise<void>;
+  /**
+   * Verifies the tokens, creates the user and the session, and sets the cookie. For the Android app
+   * (no cookie) it returns the session token instead; for browsers it returns null.
+   */
+  finishSignIn: (c: Context<Env>, tokens: TokenSet) => Promise<string | null>;
   log: (msg: string, data?: Record<string, unknown>) => void;
 }
 
@@ -74,15 +78,21 @@ export function registerPasswordRoutes({ app, deps, csrf, finishSignIn, log }: P
     "/auth/signup",
     csrf,
     route(signUpBody, async (c, body) => {
-      const cfg = await deps.config();
-      // Fail closed: without Turnstile there is no bot protection, so email sign-up is off.
-      if (!cfg.turnstileSiteKey) throw new AuthFlowError("signup_unavailable", "Turnstile is not configured");
-      const res = await deps.auth.signUp({
-        email: body.email,
-        password: body.password,
-        name: body.name || undefined,
-        turnstileToken: body.turnstileToken,
-      });
+      const fromApp = c.req.header("x-client") === "app";
+      const common = { email: body.email, password: body.password, name: body.name || undefined };
+      let res;
+      if (fromApp) {
+        // The app has no Turnstile widget; the pre sign-up trigger lets this marker through.
+        res = await deps.auth.signUp({ ...common, app: true });
+      } else {
+        const cfg = await deps.config();
+        // Fail closed: without Turnstile there is no bot protection, so email sign-up is off.
+        if (!cfg.turnstileSiteKey) throw new AuthFlowError("signup_unavailable", "Turnstile is not configured");
+        if (!body.turnstileToken) {
+          return c.json({ error: "invalid_request", message: "Complete the check to continue." }, 400);
+        }
+        res = await deps.auth.signUp({ ...common, turnstileToken: body.turnstileToken });
+      }
       return c.json<SignUpResult>({ email: body.email, destination: res.destination });
     }),
   );
@@ -120,8 +130,8 @@ export function registerPasswordRoutes({ app, deps, csrf, finishSignIn, log }: P
           });
           return c.json<SignInResult>({ status: "mfa", challengeId });
         }
-        await finishSignIn(c, result);
-        return c.json<SignInResult>({ status: "signed_in" });
+        const token = await finishSignIn(c, result);
+        return c.json<SignInResult>({ status: "signed_in", ...(token ? { token } : {}) });
       } catch (err) {
         // The password was right but the email was never verified: send a fresh code and say so.
         if (err instanceof AuthFlowError && err.code === "unconfirmed") {
@@ -142,8 +152,8 @@ export function registerPasswordRoutes({ app, deps, csrf, finishSignIn, log }: P
       // A wrong code throws before the challenge is deleted, so the person can retry.
       const tokens = await deps.auth.completeMfa({ username: challenge.username, session: challenge.session, code: body.code });
       await deps.kv.deleteMfaChallenge(body.challengeId);
-      await finishSignIn(c, tokens);
-      return c.json<SignInResult>({ status: "signed_in" });
+      const token = await finishSignIn(c, tokens);
+      return c.json<SignInResult>({ status: "signed_in", ...(token ? { token } : {}) });
     }),
   );
 
