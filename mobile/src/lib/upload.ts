@@ -16,12 +16,12 @@ export async function uploadReceipt(uri: string, width: number, height: number):
   if (scale < 1) ctx.resize(width >= height ? { width: Math.round(width * scale) } : { height: Math.round(height * scale) });
   const rendered = await ctx.renderAsync();
 
-  let file: { uri: string; size: number } | null = null;
+  let file: { blob: Blob; size: number } | null = null;
   for (const quality of [0.85, 0.7, 0.55]) {
     const saved = await rendered.saveAsync({ format: SaveFormat.JPEG, compress: quality });
-    const size = (await (await fetch(saved.uri)).blob()).size;
-    if (size <= MAX_UPLOAD_BYTES) {
-      file = { uri: saved.uri, size };
+    const blob = await (await fetch(saved.uri)).blob();
+    if (blob.size <= MAX_UPLOAD_BYTES) {
+      file = { blob, size: blob.size };
       break;
     }
   }
@@ -33,8 +33,9 @@ export async function uploadReceipt(uri: string, width: number, height: number):
   });
   const form = new FormData();
   for (const [k, v] of Object.entries(ticket.fields)) form.append(k, v);
-  // React Native streams a { uri, name, type } part from disk. It must be the last field.
-  form.append("file", { uri: file.uri, name: "receipt.jpg", type: "image/jpeg" } as unknown as Blob);
+  // Expo's fetch (the global one) only accepts Blob parts, not React Native's { uri, name, type }.
+  // The file must be the last field.
+  form.append("file", file.blob, "receipt.jpg");
   const res = await fetch(ticket.url, { method: "POST", body: form });
   if (!res.ok) throw new Error(`Upload failed (${res.status})`);
   return ticket.receiptId;
