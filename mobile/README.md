@@ -13,10 +13,10 @@ helpers `src/lib/format.ts` / `src/lib/spend.ts` from the website (see `metro.co
 | Screen | Notes |
 |---|---|
 | Sign in | Email + password (with authenticator-app MFA and email verification), Google through a Chrome Custom Tab, forgot/reset password. Create account (email, password, emailed code) is in the app too, with no Turnstile check; see below. |
-| Dashboard | Month total vs. budget, projection, spending by category, recent receipts |
-| Receipts | Month or all-time list, pull to refresh, live status while receipts are being read |
-| Scan | Camera or gallery → resized to 2000px JPEG → presigned S3 upload → receipt screen |
-| Receipt | Photo, edit merchant / date / total / tax / category / items / notes, delete |
+| Dashboard | Same as the website: hero total with last-month comparison and pace bar, spending timeline (running total / per day), stat tiles, category ring, budget meters, recent receipts, spending-days heatmap; tap a category or day to filter |
+| Receipts | Search, status and category filters, month or all-time list, live status while receipts are being read |
+| Scan | Google's on-device document scanner finds the receipt, waits until it is steady and takes the photo by itself (auto-capture), crops it, then the same resize → presigned S3 upload → receipt screen. Falls back to camera / gallery buttons if the scanner can't start |
+| Receipt | Photo and a read-only summary (Edit to change merchant / date / total / tax / category / items / notes), delete |
 | Budgets | Monthly limit per category, add and delete categories |
 | Account | Sign out |
 
@@ -77,10 +77,8 @@ npx eas-cli build --platform android --profile preview   # after `npx eas-cli in
 
 ## Known gaps
 
-* No live document-edge detection in the scanner (the website has it); the app uses the system
-  camera, then the same resize/upload pipeline.
+* Auto-capture comes from Google's ML Kit document scanner (needs Google Play services), not the
+  website's own detector, so its look and timing differ from the web scanner.
 * Dates are typed as `YYYY-MM-DD` (no date picker yet).
-* The dashboard has the totals, budgets and category breakdown, not the website's heatmap and
-  timeline charts.
 * Signing out ends the app session but not the browser's Cognito session, so tapping *Continue
   with Google* again may sign straight back in without asking.

@@ -1,10 +1,10 @@
 import { router } from "expo-router";
 import { useState } from "react";
-import { KeyboardAvoidingView, Platform, Pressable, ScrollView, Text, View } from "react-native";
-import { SafeAreaView } from "react-native-safe-area-context";
+import { View } from "react-native";
 import useSWR from "swr";
 import type { AuthConfig, SignInResult } from "../../../../shared/types";
-import { Button, ErrorText, Field, Muted } from "@/components/ui";
+import { AuthShell, Divider, GoogleButton, TextLink } from "@/components/AuthShell";
+import { Alert, Button, Field, PasswordField, Text } from "@/components/ui";
 import { errorMessage } from "@/lib/api";
 import { confirmSignUp, resendCode, signInMfa, signInWithPassword } from "@/lib/authApi";
 import { API_ORIGIN } from "@/lib/config";
@@ -22,6 +22,7 @@ export default function SignIn() {
   const [password, setPassword] = useState("");
   const [code, setCode] = useState("");
   const [busy, setBusy] = useState(false);
+  const [googleBusy, setGoogleBusy] = useState(false);
   const [message, setMessage] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
 
@@ -36,7 +37,9 @@ export default function SignIn() {
       if ("token" in res && res.token) {
         await signIn(res.token);
       } else if ("status" in res) {
-        if (res.status === "mfa") {
+        if (res.status === "signed_in" && res.token) {
+          await signIn(res.token);
+        } else if (res.status === "mfa") {
           setStep({ kind: "mfa", challengeId: res.challengeId });
           setCode("");
         } else if (res.status === "verify") {
@@ -58,83 +61,74 @@ export default function SignIn() {
       await confirmSignUp({ email: email.trim(), code });
       return signInWithPassword({ email: email.trim(), password });
     });
-  const google = () =>
-    run(async () => {
+  async function google() {
+    setGoogleBusy(true);
+    await run(async () => {
       const token = await signInWithGoogle();
       return token ? { token } : null;
     });
+    setGoogleBusy(false);
+  }
 
+  if (step.kind === "mfa") {
+    return (
+      <AuthShell title="Two-step verification" subtitle="Enter the 6-digit code from your authenticator app.">
+        <Alert>{error}</Alert>
+        <Field label="Code" value={code} onChangeText={setCode} keyboardType="number-pad" maxLength={6} autoComplete="one-time-code" onSubmitEditing={submitMfa} />
+        <Button label="Verify" onPress={submitMfa} busy={busy} disabled={code.length !== 6} />
+        <View style={{ alignItems: "center" }}>
+          <TextLink muted onPress={() => { setStep({ kind: "password" }); setError(null); }}>Back to sign in</TextLink>
+        </View>
+      </AuthShell>
+    );
+  }
+
+  if (step.kind === "verify") {
+    return (
+      <AuthShell title="Check your email" subtitle={`We sent a 6-digit code${step.destination ? ` to ${step.destination}` : ""}. Enter it to finish setting up your account.`}>
+        <Alert tone="info">{message}</Alert>
+        <Alert>{error}</Alert>
+        <Field label="Verification code" value={code} onChangeText={setCode} keyboardType="number-pad" maxLength={6} autoComplete="one-time-code" onSubmitEditing={submitVerify} />
+        <Button label="Verify and sign in" onPress={submitVerify} busy={busy} disabled={code.length !== 6} />
+        <Button
+          label="Send a new code"
+          variant="ghost"
+          disabled={busy}
+          onPress={() =>
+            run(async () => {
+              await resendCode(email.trim());
+              setMessage("A new code is on its way.");
+            })
+          }
+        />
+        <View style={{ alignItems: "center" }}>
+          <TextLink muted onPress={() => { setStep({ kind: "password" }); setError(null); }}>Back to sign in</TextLink>
+        </View>
+      </AuthShell>
+    );
+  }
+
+  const hasGoogle = !!config?.providers.includes("Google");
   return (
-    <SafeAreaView style={{ flex: 1, backgroundColor: colors.bg }}>
-      <KeyboardAvoidingView style={{ flex: 1 }} behavior={Platform.OS === "ios" ? "padding" : undefined}>
-        <ScrollView contentContainerStyle={{ padding: 24, gap: 16, flexGrow: 1, justifyContent: "center" }} keyboardShouldPersistTaps="handled">
-          <View style={{ alignItems: "center", marginBottom: 8 }}>
-            <View style={{ width: 64, height: 64, borderRadius: 32, backgroundColor: colors.gold, alignItems: "center", justifyContent: "center" }}>
-              <Text style={{ color: colors.onGold, fontSize: 28, fontWeight: "700" }}>C</Text>
-            </View>
-            <Text style={{ color: colors.ink, fontSize: 26, fontWeight: "700", marginTop: 12 }}>Coinoisseur</Text>
-            <Muted>Scan receipts. Stay on budget.</Muted>
-          </View>
-
-          {!API_ORIGIN && <ErrorText>This build has no server address. Set EXPO_PUBLIC_API_ORIGIN in mobile/.env and rebuild.</ErrorText>}
-
-          {step.kind === "password" && (
-            <>
-              <Field label="Email" value={email} onChangeText={setEmail} autoCapitalize="none" autoComplete="email" keyboardType="email-address" textContentType="emailAddress" />
-              <Field label="Password" value={password} onChangeText={setPassword} secureTextEntry autoComplete="current-password" textContentType="password" onSubmitEditing={submitPassword} />
-              <Pressable onPress={() => router.push("/forgot")} hitSlop={8} style={{ alignSelf: "flex-end" }}>
-                <Text style={{ color: colors.gold }}>Forgot password?</Text>
-              </Pressable>
-              {error && <ErrorText>{error}</ErrorText>}
-              <Button label="Sign in" onPress={submitPassword} busy={busy} disabled={!email.trim() || !password} />
-              {config?.providers.includes("Google") && (
-                <>
-                  <Muted style={{ textAlign: "center" }}>or</Muted>
-                  <Button label="Continue with Google" variant="secondary" onPress={google} disabled={busy} />
-                </>
-              )}
-              <Pressable onPress={() => router.push("/sign-up")} hitSlop={8} style={{ alignSelf: "center", marginTop: 8 }}>
-                <Text style={{ color: colors.inkSecondary }}>
-                  New here? <Text style={{ color: colors.gold }}>Create an account</Text>
-                </Text>
-              </Pressable>
-            </>
-          )}
-
-          {step.kind === "mfa" && (
-            <>
-              <Text style={{ color: colors.ink, fontSize: 18, fontWeight: "600" }}>Two-step verification</Text>
-              <Muted>Enter the 6-digit code from your authenticator app.</Muted>
-              <Field label="Code" value={code} onChangeText={setCode} keyboardType="number-pad" maxLength={6} autoComplete="one-time-code" onSubmitEditing={submitMfa} />
-              {error && <ErrorText>{error}</ErrorText>}
-              <Button label="Verify" onPress={submitMfa} busy={busy} disabled={code.length !== 6} />
-              <Button label="Back" variant="secondary" onPress={() => { setStep({ kind: "password" }); setError(null); }} />
-            </>
-          )}
-
-          {step.kind === "verify" && (
-            <>
-              <Text style={{ color: colors.ink, fontSize: 18, fontWeight: "600" }}>Verify your email</Text>
-              <Muted>We sent a 6-digit code{step.destination ? ` to ${step.destination}` : ""}. Enter it to finish setting up your account.</Muted>
-              <Field label="Code" value={code} onChangeText={setCode} keyboardType="number-pad" maxLength={6} autoComplete="one-time-code" onSubmitEditing={submitVerify} />
-              {error && <ErrorText>{error}</ErrorText>}
-              {message && <Muted>{message}</Muted>}
-              <Button label="Verify and sign in" onPress={submitVerify} busy={busy} disabled={code.length !== 6} />
-              <Button
-                label="Send a new code"
-                variant="secondary"
-                disabled={busy}
-                onPress={() =>
-                  run(async () => {
-                    await resendCode(email.trim());
-                    setMessage("A new code is on its way.");
-                  })
-                }
-              />
-            </>
-          )}
-        </ScrollView>
-      </KeyboardAvoidingView>
-    </SafeAreaView>
+    <AuthShell title="Sign in" subtitle="Welcome back to Coinoisseur.">
+      {!API_ORIGIN && <Alert>This build has no server address. Set EXPO_PUBLIC_API_ORIGIN in mobile/.env and rebuild.</Alert>}
+      <Alert>{error}</Alert>
+      {hasGoogle && <GoogleButton onPress={google} busy={googleBusy} disabled={busy} />}
+      {hasGoogle && <Divider>or use your email</Divider>}
+      <Field label="Email" value={email} onChangeText={setEmail} autoCapitalize="none" autoComplete="email" keyboardType="email-address" textContentType="emailAddress" />
+      <View style={{ gap: 6 }}>
+        <PasswordField label="Password" value={password} onChangeText={setPassword} autoComplete="current-password" textContentType="password" onSubmitEditing={submitPassword} />
+        <View style={{ alignItems: "flex-end" }}>
+          <TextLink onPress={() => router.push("/forgot")}>Forgot password?</TextLink>
+        </View>
+      </View>
+      <Button label={busy && !googleBusy ? "Signing in…" : "Sign in"} onPress={submitPassword} busy={busy && !googleBusy} disabled={!email.trim() || !password || googleBusy} />
+      <Text style={{ textAlign: "center", fontSize: 13, lineHeight: 18, color: colors.inkSecondary }}>
+        New to Coinoisseur?{" "}
+        <Text onPress={() => router.push("/sign-up")} style={{ color: colors.gold }}>
+          Create an account
+        </Text>
+      </Text>
+    </AuthShell>
   );
 }
