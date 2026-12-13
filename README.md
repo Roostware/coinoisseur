@@ -44,6 +44,7 @@ monthly category budgets. Serverless on AWS, pay-per-use, no servers or VPC to m
 | Path | What |
 |---|---|
 | `src/` | Next.js frontend (static export; data fetched in the browser with SWR) |
+| `mobile/` | Android app (Expo / React Native); see [mobile/README.md](mobile/README.md) |
 | `shared/types.ts` | API types shared by frontend and backend |
 | `backend/src/app.ts` | API + auth routes (Hono) |
 | `backend/src/receipts/` | S3 key layout, receipt extraction (Anthropic API), SQS processor |

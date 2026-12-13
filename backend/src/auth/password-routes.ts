@@ -41,8 +41,11 @@ export interface PasswordRouteContext {
   app: Hono<Env>;
   deps: AppDeps;
   csrf: MiddlewareHandler<Env>;
-  /** Verifies the tokens, creates the user and the session, and sets the cookie. */
-  finishSignIn: (c: Context<Env>, tokens: TokenSet) => Promise<void>;
+  /**
+   * Verifies the tokens, creates the user and the session, and sets the cookie. For the Android app
+   * (no cookie) it returns the session token instead; for browsers it returns null.
+   */
+  finishSignIn: (c: Context<Env>, tokens: TokenSet) => Promise<string | null>;
   log: (msg: string, data?: Record<string, unknown>) => void;
 }
 
@@ -120,8 +123,8 @@ export function registerPasswordRoutes({ app, deps, csrf, finishSignIn, log }: P
           });
           return c.json<SignInResult>({ status: "mfa", challengeId });
         }
-        await finishSignIn(c, result);
-        return c.json<SignInResult>({ status: "signed_in" });
+        const token = await finishSignIn(c, result);
+        return c.json<SignInResult>({ status: "signed_in", ...(token ? { token } : {}) });
       } catch (err) {
         // The password was right but the email was never verified: send a fresh code and say so.
         if (err instanceof AuthFlowError && err.code === "unconfirmed") {
@@ -142,8 +145,8 @@ export function registerPasswordRoutes({ app, deps, csrf, finishSignIn, log }: P
       // A wrong code throws before the challenge is deleted, so the person can retry.
       const tokens = await deps.auth.completeMfa({ username: challenge.username, session: challenge.session, code: body.code });
       await deps.kv.deleteMfaChallenge(body.challengeId);
-      await finishSignIn(c, tokens);
-      return c.json<SignInResult>({ status: "signed_in" });
+      const token = await finishSignIn(c, tokens);
+      return c.json<SignInResult>({ status: "signed_in", ...(token ? { token } : {}) });
     }),
   );
 

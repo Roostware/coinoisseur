@@ -1,0 +1,50 @@
+{
+  "expo": {
+    "name": "Coinoisseur",
+    "slug": "coinoisseur",
+    "version": "1.0.0",
+    "scheme": "coinoisseur",
+    "platforms": [
+      "android"
+    ],
+    "orientation": "portrait",
+    "userInterfaceStyle": "dark",
+    "icon": "./assets/icon.png",
+    "backgroundColor": "#1d2027",
+    "android": {
+      "package": "com.roostware.coinoisseur",
+      "versionCode": 1,
+      "adaptiveIcon": {
+        "backgroundColor": "#1d2027",
+        "foregroundImage": "./assets/android-icon-foreground.png",
+        "monochromeImage": "./assets/android-icon-monochrome.png"
+      },
+      "predictiveBackGestureEnabled": true,
+      "allowBackup": false
+    },
+    "plugins": [
+      "expo-router",
+      "expo-secure-store",
+      "expo-web-browser",
+      [
+        "expo-image-picker",
+        {
+          "cameraPermission": "Coinoisseur uses the camera to photograph your receipts.",
+          "photosPermission": false
+        }
+      ],
+      [
+        "expo-splash-screen",
+        {
+          "backgroundColor": "#1d2027",
+          "image": "./assets/splash-icon.png",
+          "imageWidth": 160
+        }
+      ],
+      "expo-font"
+    ],
+    "experiments": {
+      "typedRoutes": true
+    }
+  }
+}

@@ -2,7 +2,7 @@ import { vi } from "vitest";
 import type { AppDeps, AppRepo } from "../src/app";
 import type { AuthClient } from "../src/auth/cognito";
 import type { RuntimeConfig } from "../src/config";
-import type { KvStore, MfaChallengeRecord, OAuthStateRecord, SessionRecord } from "../src/lib/kv";
+import type { HandoffRecord, KvStore, MfaChallengeRecord, OAuthStateRecord, SessionRecord } from "../src/lib/kv";
 import type { ReceiptStorage } from "../src/lib/storage";
 
 export class MemoryKv implements KvStore {
@@ -10,6 +10,7 @@ export class MemoryKv implements KvStore {
   states = new Map<string, OAuthStateRecord>();
   scans = new Map<string, number>();
   mfa = new Map<string, MfaChallengeRecord>();
+  handoffs = new Map<string, HandoffRecord>();
 
   async putSession(hash: string, s: SessionRecord) {
     this.sessions.set(hash, s);
@@ -27,6 +28,14 @@ export class MemoryKv implements KvStore {
   async takeOAuthState(state: string) {
     const r = this.states.get(state) ?? null;
     this.states.delete(state);
+    return r;
+  }
+  async putHandoff(hash: string, r: HandoffRecord) {
+    this.handoffs.set(hash, r);
+  }
+  async takeHandoff(hash: string) {
+    const r = this.handoffs.get(hash) ?? null;
+    this.handoffs.delete(hash);
     return r;
   }
   async putMfaChallenge(id: string, r: MfaChallengeRecord) {

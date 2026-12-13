@@ -14,6 +14,8 @@ const eslintConfig = defineConfig([
     "next-env.d.ts",
     // CDK synth output
     "infra/cdk.out/**",
+    // The Android app is its own project (see mobile/)
+    "mobile/**",
   ]),
 ]);
 

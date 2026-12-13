@@ -34,6 +34,15 @@ export interface OAuthStateRecord {
   provider?: string;
   /** True when this attempt is already the automatic retry. */
   retried?: boolean;
+  /** Set for native-app sign-ins: the S256 challenge of the app's PKCE verifier. */
+  appChallenge?: string;
+  expiresAt: number;
+}
+
+/** A finished native-app sign-in waiting to be exchanged (once) for its session token. */
+export interface HandoffRecord {
+  token: string;
+  appChallenge: string;
   expiresAt: number;
 }
 
@@ -52,6 +61,9 @@ export interface KvStore {
   putOAuthState(state: string, record: OAuthStateRecord): Promise<void>;
   /** Reads and deletes in one step so a state value can be used only once. */
   takeOAuthState(state: string): Promise<OAuthStateRecord | null>;
+  putHandoff(codeHash: string, record: HandoffRecord): Promise<void>;
+  /** Reads and deletes in one step so a handoff code can be used only once. */
+  takeHandoff(codeHash: string): Promise<HandoffRecord | null>;
   putMfaChallenge(id: string, record: MfaChallengeRecord): Promise<void>;
   /** Reads without deleting, so a mistyped code can be retried until the challenge expires. */
   getMfaChallenge(id: string): Promise<MfaChallengeRecord | null>;
@@ -110,8 +122,22 @@ export class DynamoKvStore implements KvStore {
       returnOrigin: item.returnOrigin,
       provider: item.provider,
       retried: item.retried,
+      appChallenge: item.appChallenge,
       expiresAt: item.expiresAt,
     };
+  }
+
+  async putHandoff(codeHash: string, record: HandoffRecord): Promise<void> {
+    await this.doc.send(new PutCommand({ TableName: this.table, Item: { pk: `handoff#${codeHash}`, ...record } }));
+  }
+
+  async takeHandoff(codeHash: string): Promise<HandoffRecord | null> {
+    const res = await this.doc.send(
+      new DeleteCommand({ TableName: this.table, Key: { pk: `handoff#${codeHash}` }, ReturnValues: "ALL_OLD" }),
+    );
+    const item = res.Attributes as (HandoffRecord & { pk: string }) | undefined;
+    if (!item || item.expiresAt <= nowSeconds()) return null;
+    return { token: item.token, appChallenge: item.appChallenge, expiresAt: item.expiresAt };
   }
 
   async putMfaChallenge(id: string, record: MfaChallengeRecord): Promise<void> {
