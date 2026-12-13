@@ -6,17 +6,10 @@ export const unstable_settings = { initialRouteName: "sign-in" };
 
 export default function AuthLayout() {
   return (
-    <Stack
-      screenOptions={{
-        headerStyle: { backgroundColor: colors.bg },
-        headerTintColor: colors.ink,
-        headerShadowVisible: false,
-        contentStyle: { backgroundColor: colors.bg },
-      }}
-    >
-      <Stack.Screen name="sign-in" options={{ headerShown: false }} />
-      <Stack.Screen name="forgot" options={{ title: "Reset password" }} />
-      <Stack.Screen name="sign-up" options={{ title: "Create account" }} />
+    <Stack screenOptions={{ headerShown: false, contentStyle: { backgroundColor: colors.bg } }}>
+      <Stack.Screen name="sign-in" />
+      <Stack.Screen name="forgot" />
+      <Stack.Screen name="sign-up" />
     </Stack>
   );
 }
