@@ -51,9 +51,7 @@ function Routes() {
         <Stack.Screen name="receipt/[id]" options={{ title: "Receipt" }} />
       </Stack.Protected>
       <Stack.Protected guard={!signedIn}>
-        <Stack.Screen name="(auth)/sign-in" options={{ headerShown: false }} />
-        <Stack.Screen name="(auth)/forgot" options={{ title: "Reset password" }} />
-        <Stack.Screen name="(auth)/sign-up" options={{ title: "Create account" }} />
+        <Stack.Screen name="(auth)" options={{ headerShown: false }} />
       </Stack.Protected>
     </Stack>
   );
